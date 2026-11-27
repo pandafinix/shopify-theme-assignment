@@ -5,6 +5,7 @@
   "main": "preview/preview-server.js",
   "scripts": {
     "start": "node preview/preview-server.js",
+    "lint:theme": "node test/run-theme-check.js",
     "test": "node --test test/part1.test.js"
   },
   "keywords": [
@@ -15,5 +16,9 @@
     "responsive-slider"
   ],
   "author": "pandafinix",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@shopify/theme-check-node": "^4.0.2",
+    "jsdom": "^31.0.1"
+  }
 }

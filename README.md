@@ -41,9 +41,11 @@ shopify-theme-assignment/
 
 ## 2. Key Technical Decisions & Trade-offs
 
-1. **Valid Shopify OS 2.0 Page Selection (`page_item` blocks + `link_list` fallback):**
-   - Shopify's section schema supports `product_list`, `collection_list`, and `article_list`, **not** a `page_list` setting type (verified against `Shopify/theme-tools` `Setting.Type`).
-   - Rather than using an invalid schema type, the section supports **repeatable `page_item` blocks** (each pairing a native `page` picker with an optional `image_picker` and optional `excerpt` override) plus a `link_list` navigation menu fallback (`page_menu`).
+1. **Valid Shopify OS 2.0 Page & Article Selection (`article_list`, `page_item` blocks + `link_list` fallback):**
+   - Verified directly against Shopify's official schema specification (`@shopify/theme-check-docs-updater/data/setting.json`, `properties.type.enum` lines 8–44, and `Shopify/theme-tools` `packages/theme-check-common/src/types/schemas/setting.ts`):
+     - `product_list`, `collection_list`, and `article_list` are officially supported resource-list setting types (`setting.json` lines 10, 14, 33, 209–215).
+     - `page_list` does **not** exist in Shopify section schemas (only singular `page` is valid).
+   - Therefore, Pages use **repeatable `page_item` blocks** (each pairing a native `page` picker with optional `image_picker` and `excerpt` overrides) plus a `link_list` navigation menu fallback (`page_menu`).
 2. **Idempotent Web Component (`<mpl-listing>`) instead of global DOM queries:**
    - Wrapping JS inside an IIFE with `customElements.get('mpl-listing')` guarantees multiple section instances (or duplicate `<script>` tags) never throw redeclaration errors.
    - Each `<mpl-listing>` instance queries strictly within `this`, binds listeners with its own `AbortController`, observes container resizes with `ResizeObserver`, and cleans up completely in `disconnectedCallback()` and on Shopify Theme Editor events (`shopify:section:load`, `select`, `reorder`).
@@ -58,21 +60,46 @@ shopify-theme-assignment/
 
 ## 3. Shopify Admin & Theme Configuration (Section 1.2)
 
-### A. Metafield Definitions
+### A. Verbatim Step-by-Step Metafield Definitions (Shopify Admin)
 
-Create these definitions under **Shopify Admin → Settings → Custom data**:
+Follow these exact steps in your Shopify Development Store Admin:
 
-| Resource | Name | Namespace & Key | Type | Purpose & Liquid Usage |
-| :--- | :--- | :--- | :--- | :--- |
-| **Products** | Highlight Badge | `custom.badge` | `single_line_text_field` | Optional card badge (e.g., `Bestseller`, `Organic`). Read via `product.metafields.custom.badge.value \| escape`. |
-| **Products** | Material Composition | `custom.material` | `single_line_text_field` | Optional material note (e.g., `100% Extrafine Merino`). Read via `product.metafields.custom.material.value \| escape`. |
-| **Collections** | Collection Tagline | `custom.tagline` | `single_line_text_field` | Short editorial eyebrow above the collection title (e.g., `Cold-weather essentials`). Read via `collection.metafields.custom.tagline.value \| escape`. |
-| **Pages** *(optional)* | Featured Image | `custom.featured_image` | `file_reference` (Image) | Allows native Pages (which lack `page.image`) to display a card image via `page.metafields.custom.featured_image.value`. |
+#### 1. Product Metafield — Highlight Badge (`custom.badge`)
+1. Open **Shopify Admin → Settings → Custom data → Products → Add definition**.
+2. **Name:** `Highlight Badge`
+3. **Namespace and key:** `custom.badge` *(verify auto-filled key matches `custom.badge`)*
+4. **Description:** `Optional short promotional badge rendered on product cards.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** (Storefront API / Liquid access) is **checked/enabled**.
+7. Click **Save**.
+8. Populate on a test product: Go to **Products → [Test Product] → Metafields → Highlight Badge**, enter e.g. `Bestseller`, and click **Save**.
 
-**Test Store Population Steps:**
-1. Define `custom.badge` and `custom.material` under **Custom data → Products**, and populate values on at least 2 test products (leave 1 blank to verify graceful omission).
-2. Define `custom.tagline` under **Custom data → Collections** and populate it on test collections.
-3. Optionally define `custom.featured_image` under **Custom data → Pages** (or upload an image directly on a `Page Card` block in the Theme Editor).
+#### 2. Product Metafield — Material Composition (`custom.material`)
+1. Open **Shopify Admin → Settings → Custom data → Products → Add definition**.
+2. **Name:** `Material Composition`
+3. **Namespace and key:** `custom.material`
+4. **Description:** `Optional primary fabric or material shown beneath product title.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test product: Go to **Products → [Test Product] → Metafields → Material Composition**, enter e.g. `100% Extrafine Merino`, and click **Save** (leave at least one other product blank to demonstrate graceful omission).
+
+#### 3. Collection Metafield — Collection Tagline (`custom.tagline`)
+1. Open **Shopify Admin → Settings → Custom data → Collections → Add definition**.
+2. **Name:** `Collection Tagline`
+3. **Namespace and key:** `custom.tagline`
+4. **Description:** `Short editorial eyebrow rendered above the collection title.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test collection: Go to **Products → Collections → [Test Collection] → Metafields → Collection Tagline**, enter e.g. `Cold-weather essentials`, and click **Save**.
+
+#### 4. Page Metafield *(Optional)* — Featured Image (`custom.featured_image`)
+1. Open **Shopify Admin → Settings → Custom data → Pages → Add definition**.
+2. **Name:** `Featured Image`
+3. **Namespace and key:** `custom.featured_image`
+4. **Description:** `Optional card image for native Shopify Pages (which have no built-in image field).`
+5. **Select type:** **File** (`file_reference`) → **One file** → under **Validation**, restrict to **Accept specific file types: Images**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test page: Go to **Online Store → Pages → [Test Page] → Metafields → Featured Image**, upload an image with alt text, and click **Save** (alternatively, attach an image directly via the `Page Card` block's **Optional Featured Image** setting in the Theme Editor).
 
 ### B. Dynamic Sources in the Theme Editor
 - Settings of type `text` (`heading`, `subheading`, `cta_text`), `url` (`cta_url`), and `color` support Shopify Online Store 2.0 **Dynamic Sources** (the database icon next to each field in the Theme Editor).
@@ -98,18 +125,40 @@ Create these definitions under **Shopify Admin → Settings → Custom data**:
 
 ## 4. Setup, Testing & Preview
 
+### Run Official Shopify Theme Check Linter
+```bash
+npm run lint:theme
+```
+
 ### Run Automated Tests
 ```bash
 npm test
 ```
 Tests verify:
-- Valid Shopify OS 2.0 schema JSON & strictly supported setting types.
+- Official Shopify `@shopify/theme-check-node` linter reports **0 offenses** across all Liquid, schema, snippet, locale, and JSON files.
+- Schema setting types match Shopify's authoritative `@shopify/theme-check-docs-updater/data/setting.json` enum.
 - No duplicate `#shopify-section-*` IDs and integer grid columns on mobile.
 - All snippet references and `locales/en.default.json` translation keys resolve.
 - Metafield `.value` unwrapping, HTML escaping, and lazy/responsive image attributes.
 - Strict `.mpl-section` CSS scoping and `overflow-x: clip`.
-- Real JS execution in an isolated DOM sandbox: idempotent loading, multi-instance isolation, prev/next disabled boundaries, keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`), and `AbortController` / `ResizeObserver` teardown.
+- Real JS runtime execution inside `jsdom` with two `<mpl-listing>` instances: idempotent script loading, independent prev/next scrolling, disabled states at start and end boundaries, keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`), and `AbortController` / `ResizeObserver` teardown without duplicate listeners.
 - Live HTTP preview server response & path-traversal protection.
+
+---
+
+## 5. Shopify Development Store Screenshot Checklist (For Submission)
+
+Capture these screenshots directly from your live Shopify Development Store (`Online Store → Themes → Customize` & storefront preview) for final submission:
+
+1. **Theme Editor Settings Panel:** Open a `Multipurpose Listing` section showing the `Content Type` dropdown (`Products`, `Collections`, `Blog Articles`, `Pages`), heading/CTA fields, and layout/color controls.
+2. **Products Content Type:** Storefront desktop view showing product image, title, regular & compare-at sale price, sold-out/metafield badge (`custom.badge`), and material (`custom.material`).
+3. **Collections Content Type:** Storefront desktop view showing collection image, product count badge, `custom.tagline` metafield, title, and description excerpt.
+4. **Blog Articles Content Type:** Storefront desktop view showing article image, tag badge, formatted published date, author, title, and excerpt.
+5. **Pages Content Type (Blocks/Metafield):** Storefront desktop view showing `Page Card` items (both with featured image via `image_picker`/`custom.featured_image` and icon placeholder fallback).
+6. **Desktop vs. Mobile Widths:** Side-by-side or paired desktop (`>= 1100px`, e.g., 4 columns) and mobile (`~390px`, `1.25` peek swipe with zero horizontal page scrollbar).
+7. **Arrow Enabled / Disabled States:** Two captures of the slider controls: (a) at scroll start (`Prev` disabled, `Next` enabled), and (b) scrolled to the end (`Prev` enabled, `Next` disabled).
+8. **Two Instances on One Page:** Storefront view showing two `Multipurpose Listing` sections stacked on the same page with independent colors/column settings and independent slider positions.
+9. **Missing-Image & Dynamic-Source Fallback:** Storefront capture showing a product/collection/article without a featured image rendering the aspect-ratio SVG placeholder cleanly, plus a screenshot of the Theme Editor Dynamic Source picker bound to a heading/setting.
 
 ### Run Interactive Browser Preview
 ```bash

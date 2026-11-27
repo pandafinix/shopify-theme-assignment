@@ -280,16 +280,28 @@
           <p class="mpl-onboarding-note">{{ 'general.listing.empty_onboarding' | t }}</p>
           <ul id="mpl-track-{{ section_id }}" class="mpl-track" role="list">
             {%- assign preview_count = columns_desktop | at_most: 4 -%}
+            {%- liquid
+              case content_type
+                when 'products'
+                  assign sample_label = 'Product'
+                when 'collections'
+                  assign sample_label = 'Collection'
+                when 'articles'
+                  assign sample_label = 'Article'
+                else
+                  assign sample_label = 'Page'
+              endcase
+            -%}
             {%- for i in (1..preview_count) -%}
               <li class="mpl-track__item">
                 <article class="mpl-card mpl-card--placeholder">
                   <div class="mpl-card__media">
                     <div class="mpl-card__placeholder mpl-card__placeholder--onboarding">
-                      <span class="mpl-card__placeholder-text">{{ content_type | capitalize }} {{ i }}</span>
+                      <span class="mpl-card__placeholder-text">{{ sample_label }} {{ i }}</span>
                     </div>
                   </div>
                   <div class="mpl-card__body">
-                    <h3 class="mpl-card__title">Sample {{ content_type | capitalize | singularize }} {{ i }}</h3>
+                    <h3 class="mpl-card__title">Sample {{ sample_label }} {{ i }}</h3>
                     <p class="mpl-card__excerpt">{{ 'general.listing.empty_onboarding' | t }}</p>
                   </div>
                 </article>

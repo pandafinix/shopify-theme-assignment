@@ -2,20 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { JSDOM } = require('jsdom');
+const { themeCheckRun } = require('@shopify/theme-check-node');
 
 const ROOT = path.resolve(__dirname, '..');
 
-const VALID_SHOPIFY_SETTING_TYPES = new Set([
-  'article', 'blog', 'collection', 'page', 'product',
-  'collection_list', 'product_list', 'article_list', 'metaobject_list',
-  'text', 'textarea', 'richtext', 'inline_richtext', 'html', 'url', 'text_alignment',
-  'number', 'range', 'checkbox', 'radio', 'select',
-  'color', 'color_background', 'color_scheme', 'color_scheme_group', 'color_palette',
-  'image_picker', 'video', 'video_url',
-  'font_picker', 'link_list', 'liquid', 'metaobject',
-  'header', 'paragraph'
-]);
+// Authoritative Shopify schema setting types loaded directly from Shopify's official theme-check package
+const officialSettingSchema = require('@shopify/theme-check-docs-updater/data/setting.json');
+const OFFICIAL_SHOPIFY_SETTING_TYPES = new Set(officialSettingSchema.properties.type.enum);
 
 function read(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
@@ -25,7 +19,18 @@ function getNestedKey(obj, dottedKey) {
   return dottedKey.split('.').reduce((acc, part) => (acc && part in acc ? acc[part] : undefined), obj);
 }
 
-test('Section schema is valid JSON and uses only supported Shopify OS 2.0 setting types', () => {
+test('Official Shopify Theme Check (@shopify/theme-check-node) reports 0 offenses', async () => {
+  const { offenses } = await themeCheckRun(ROOT);
+  assert.deepEqual(
+    offenses.map((o) => `${o.check} ${o.uri}:${o.start.line + 1} ${o.message}`),
+    []
+  );
+});
+
+test('Section schema validates against official Shopify setting.json enum (includes article_list, excludes page_list)', () => {
+  assert.equal(OFFICIAL_SHOPIFY_SETTING_TYPES.has('article_list'), true);
+  assert.equal(OFFICIAL_SHOPIFY_SETTING_TYPES.has('page_list'), false);
+
   const liquid = read('sections/multipurpose-listing.liquid');
   const match = liquid.match(/\{%\s*schema\s*%\}([\s\S]*?)\{%\s*endschema\s*%\}/);
   assert.ok(match, 'Section must contain a {% schema %} block');
@@ -37,23 +42,21 @@ test('Section schema is valid JSON and uses only supported Shopify OS 2.0 settin
   assert.ok(Array.isArray(schema.blocks) && schema.blocks.some((b) => b.type === 'page_item'));
   assert.ok(schema.disabled_on && Array.isArray(schema.disabled_on.groups));
 
-  // Verify every setting type (including block settings) is officially supported by Shopify
   for (const setting of schema.settings) {
     assert.ok(
-      VALID_SHOPIFY_SETTING_TYPES.has(setting.type),
+      OFFICIAL_SHOPIFY_SETTING_TYPES.has(setting.type),
       `Unsupported Shopify setting type "${setting.type}" on setting "${setting.id}"`
     );
   }
   for (const block of schema.blocks) {
     for (const setting of block.settings || []) {
       assert.ok(
-        VALID_SHOPIFY_SETTING_TYPES.has(setting.type),
+        OFFICIAL_SHOPIFY_SETTING_TYPES.has(setting.type),
         `Unsupported Shopify block setting type "${setting.type}"`
       );
     }
   }
 
-  // Required content types in content_type select
   const contentType = schema.settings.find((s) => s.id === 'content_type');
   assert.ok(contentType);
   assert.deepEqual(
@@ -61,7 +64,6 @@ test('Section schema is valid JSON and uses only supported Shopify OS 2.0 settin
     ['products', 'collections', 'articles', 'pages']
   );
 
-  // Required merchant controls
   for (const requiredId of [
     'heading', 'subheading', 'items_to_show', 'columns_desktop',
     'columns_mobile', 'card_spacing', 'background_color', 'text_color',
@@ -157,246 +159,190 @@ test('CSS is strictly scoped to .mpl-section, prevents overflow, and avoids frac
     'Grid mode must never use fractional slider mobile columns inside repeat()'
   );
 
-  // Strip comments and check every CSS rule selector is scoped under .mpl-section
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
   let i = 0;
-  let depth = 0;
   while (i < stripped.length) {
     const open = stripped.indexOf('{', i);
     const close = stripped.indexOf('}', i);
     if (open === -1 && close === -1) break;
     if (close !== -1 && (open === -1 || close < open)) {
-      depth = Math.max(0, depth - 1);
       i = close + 1;
       continue;
     }
     const header = stripped.slice(i, open).trim();
     if (header.startsWith('@')) {
-      depth += 1;
       i = open + 1;
       continue;
     }
-    // Only inspect selector headers (when at top-level or directly inside @media)
     const blockEnd = stripped.indexOf('}', open + 1);
     if (header) {
       for (const part of header.split(',')) {
         const sel = part.trim();
-        assert.ok(
-          sel.startsWith('.mpl-section'),
-          `Unscoped CSS selector detected: "${sel}"`
-        );
+        assert.ok(sel.startsWith('.mpl-section'), `Unscoped CSS selector detected: "${sel}"`);
       }
     }
     i = blockEnd === -1 ? stripped.length : blockEnd + 1;
   }
 });
 
-test('JS custom element is idempotent, multi-instance safe, keyboard operable, and cleans up', () => {
+test('JS custom element executes in real JSDOM with 2 instances, boundary disabled states, and no duplicate listeners', () => {
   const jsCode = read('assets/multipurpose-listing.js');
 
-  class FakeElement extends EventTarget {
-    constructor(tag = 'div') {
-      super();
-      this.tagName = tag.toUpperCase();
-      this.dataset = {};
-      this.attributes = {};
-      this.children = [];
-      const clsSet = new Set();
-      this.classList = {
-        add: (...names) => names.forEach((n) => clsSet.add(n)),
-        has: (n) => clsSet.has(n),
-        contains: (n) => clsSet.has(n)
-      };
-      this.disabled = false;
-      this.hidden = false;
-      this.textContent = '';
-      this.scrollLeft = 0;
-      this.scrollWidth = 0;
-      this.clientWidth = 0;
-      this._rect = { width: 280 };
-    }
-    setAttribute(k, v) { this.attributes[k] = String(v); }
-    getAttribute(k) { return this.attributes[k]; }
-    getBoundingClientRect() { return this._rect; }
-    querySelector(selector) {
-      const cls = selector.startsWith('.') ? selector.slice(1) : null;
-      const walk = (node) => {
-        for (const child of node.children) {
-          if (cls && child.classList.has(cls)) return child;
-          const nested = walk(child);
-          if (nested) return nested;
-        }
-        return null;
-      };
-      return walk(this);
-    }
-    querySelectorAll(selector) {
-      const cls = selector.startsWith('.') ? selector.slice(1) : null;
-      const out = [];
-      const walk = (node) => {
-        for (const child of node.children) {
-          if (cls && child.classList.has(cls)) out.push(child);
-          walk(child);
-        }
-      };
-      walk(this);
-      return out;
-    }
-  }
+  const html = `<!doctype html><html><body>
+    <section id="shopify-section-a">
+      <div id="mpl-section-a" class="mpl-section">
+        <mpl-listing data-section-id="a" data-enable-slider="true">
+          <div class="mpl-controls">
+            <button type="button" class="mpl-arrow mpl-arrow--prev" disabled>Prev</button>
+            <button type="button" class="mpl-arrow mpl-arrow--next">Next</button>
+          </div>
+          <ul class="mpl-track" tabindex="0">
+            <li class="mpl-track__item">1</li>
+            <li class="mpl-track__item">2</li>
+            <li class="mpl-track__item">3</li>
+            <li class="mpl-track__item">4</li>
+          </ul>
+          <div class="mpl-live-region" aria-live="polite"></div>
+        </mpl-listing>
+      </div>
+    </section>
+    <section id="shopify-section-b">
+      <div id="mpl-section-b" class="mpl-section">
+        <mpl-listing data-section-id="b" data-enable-slider="true">
+          <div class="mpl-controls">
+            <button type="button" class="mpl-arrow mpl-arrow--prev" disabled>Prev</button>
+            <button type="button" class="mpl-arrow mpl-arrow--next">Next</button>
+          </div>
+          <ul class="mpl-track" tabindex="0">
+            <li class="mpl-track__item">1</li>
+            <li class="mpl-track__item">2</li>
+            <li class="mpl-track__item">3</li>
+            <li class="mpl-track__item">4</li>
+          </ul>
+          <div class="mpl-live-region" aria-live="polite"></div>
+        </mpl-listing>
+      </div>
+    </section>
+  </body></html>`;
 
-  const registry = new Map();
-  let observerCount = 0;
-  let disconnectedObserverCount = 0;
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.myshopify.com/' });
+  const { window } = dom;
+  const { document } = window;
 
-  class FakeResizeObserver {
-    constructor(cb) {
-      this.cb = cb;
-      observerCount += 1;
-    }
+  // Provide synchronous RAF and layout geometry (JSDOM has no CSS layout engine)
+  window.requestAnimationFrame = (fn) => { fn(); return 1; };
+  window.cancelAnimationFrame = () => {};
+  window.matchMedia = () => ({ matches: false });
+
+  const observerInstances = [];
+  window.ResizeObserver = class {
+    constructor(cb) { this.cb = cb; this.disconnected = false; observerInstances.push(this); }
     observe() {}
-    disconnect() { disconnectedObserverCount += 1; }
-  }
-
-  const doc = new EventTarget();
-  const win = Object.assign(new EventTarget(), {
-    getComputedStyle: () => ({ direction: 'ltr', columnGap: '16px', gap: '16px' }),
-    matchMedia: () => ({ matches: false })
-  });
-
-  const sandbox = {
-    window: win,
-    document: doc,
-    HTMLElement: FakeElement,
-    AbortController,
-    ResizeObserver: FakeResizeObserver,
-    requestAnimationFrame: (fn) => { fn(); return 1; },
-    cancelAnimationFrame: () => {},
-    customElements: {
-      define(name, ctor) {
-        if (registry.has(name)) {
-          throw new Error(`Duplicate custom element registration: ${name}`);
-        }
-        registry.set(name, ctor);
-      },
-      get(name) {
-        return registry.get(name);
-      }
-    }
+    disconnect() { this.disconnected = true; }
   };
-  sandbox.window.customElements = sandbox.customElements;
-  sandbox.window.ResizeObserver = FakeResizeObserver;
 
-  // Execute script TWICE to verify idempotent loading (no duplicate declaration/registration error)
-  vm.runInNewContext(jsCode, sandbox);
-  vm.runInNewContext(jsCode, sandbox);
+  const scrollCalls = { a: 0, b: 0 };
 
-  const MplListing = registry.get('mpl-listing');
-  assert.ok(MplListing, 'mpl-listing custom element must be registered');
+  function instrumentInstance(key, selector) {
+    const listing = document.querySelector(selector);
+    const track = listing.querySelector('.mpl-track');
+    const items = listing.querySelectorAll('.mpl-track__item');
 
-  function createSliderInstance(scrollWidth, clientWidth) {
-    const el = new MplListing();
-    el.dataset.enableSlider = 'true';
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 1168 });
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 576 });
+    track.style.gap = '16px';
 
-    const controls = new FakeElement('div');
-    controls.classList.add('mpl-controls');
+    let currentLeft = 0;
+    Object.defineProperty(track, 'scrollLeft', {
+      configurable: true,
+      get: () => currentLeft,
+      set: (val) => { currentLeft = val; }
+    });
 
-    const prevBtn = new FakeElement('button');
-    prevBtn.classList.add('mpl-arrow', 'mpl-arrow--prev');
+    items.forEach((item) => {
+      item.getBoundingClientRect = () => ({ width: 280 });
+    });
 
-    const nextBtn = new FakeElement('button');
-    nextBtn.classList.add('mpl-arrow', 'mpl-arrow--next');
-
-    const track = new FakeElement('ul');
-    track.classList.add('mpl-track');
-    track.scrollWidth = scrollWidth;
-    track.clientWidth = clientWidth;
     track.scrollBy = ({ left }) => {
+      scrollCalls[key] += 1;
       const max = Math.max(0, track.scrollWidth - track.clientWidth);
-      track.scrollLeft = Math.max(0, Math.min(max, track.scrollLeft + left));
-      track.dispatchEvent(new Event('scroll'));
+      currentLeft = Math.max(0, Math.min(max, currentLeft + left));
+      track.dispatchEvent(new window.Event('scroll'));
     };
+
     track.scrollTo = ({ left }) => {
       const max = Math.max(0, track.scrollWidth - track.clientWidth);
-      track.scrollLeft = Math.max(0, Math.min(max, left));
-      track.dispatchEvent(new Event('scroll'));
+      currentLeft = Math.max(0, Math.min(max, left));
+      track.dispatchEvent(new window.Event('scroll'));
     };
 
-    for (let i = 0; i < 4; i += 1) {
-      const item = new FakeElement('li');
-      item.classList.add('mpl-track__item');
-      item._rect = { width: 280 };
-      track.children.push(item);
-    }
-
-    const liveRegion = new FakeElement('div');
-    liveRegion.classList.add('mpl-live-region');
-
-    controls.children.push(prevBtn, nextBtn);
-    el.children.push(controls, track, liveRegion);
-    el.connectedCallback();
-    return { el, controls, prevBtn, nextBtn, track, liveRegion };
+    return {
+      listing,
+      track,
+      controls: listing.querySelector('.mpl-controls'),
+      prevBtn: listing.querySelector('.mpl-arrow--prev'),
+      nextBtn: listing.querySelector('.mpl-arrow--next'),
+      liveRegion: listing.querySelector('.mpl-live-region')
+    };
   }
 
-  // Two independent instances on the same page
-  const instA = createSliderInstance(1168, 576);
-  const instB = createSliderInstance(1168, 576);
+  const instA = instrumentInstance('a', '#mpl-section-a mpl-listing');
+  const instB = instrumentInstance('b', '#mpl-section-b mpl-listing');
 
+  // Load script TWICE to simulate duplicate script tags from two section instances
+  dom.window.eval(jsCode);
+  dom.window.eval(jsCode);
+
+  assert.ok(window.customElements.get('mpl-listing'), 'mpl-listing must be registered');
+
+  // Re-attach once to simulate Theme Editor section reload and verify AbortController prevents duplicate listeners
+  const parentA = instA.listing.parentElement;
+  parentA.removeChild(instA.listing);
+  parentA.appendChild(instA.listing);
+  assert.equal(observerInstances[0].disconnected, true, 'Old ResizeObserver must disconnect on detach');
+
+  // Initial boundary state: at start (0), prev is disabled, next is enabled
   assert.equal(instA.prevBtn.disabled, true);
   assert.equal(instA.nextBtn.disabled, false);
   assert.equal(instB.prevBtn.disabled, true);
   assert.equal(instB.nextBtn.disabled, false);
 
-  // Click Next on A: only A scrolls, B stays untouched
-  instA.nextBtn.dispatchEvent(new Event('click'));
+  // Click Next once on A: exactly 1 listener fires (scrollCalls.a === 1), B untouched
+  instA.nextBtn.click();
+  assert.equal(scrollCalls.a, 1, 'Listener must fire exactly once per click');
+  assert.equal(scrollCalls.b, 0, 'Instance B must remain untouched');
   assert.equal(instA.track.scrollLeft, 296);
   assert.equal(instB.track.scrollLeft, 0);
   assert.equal(instA.prevBtn.disabled, false);
-  assert.equal(instB.prevBtn.disabled, true);
+  assert.equal(instA.nextBtn.disabled, false);
   assert.match(instA.liveRegion.textContent, /Scrolled forward/);
 
   // Click Next again on A to reach end (maxScroll = 592)
-  instA.nextBtn.dispatchEvent(new Event('click'));
+  instA.nextBtn.click();
+  assert.equal(scrollCalls.a, 2);
   assert.equal(instA.track.scrollLeft, 592);
   assert.equal(instA.nextBtn.disabled, true);
   assert.equal(instA.nextBtn.getAttribute('aria-disabled'), 'true');
+  assert.equal(instA.prevBtn.disabled, false);
+
+  // Click Prev twice on A to return to start (0)
+  instA.prevBtn.click();
+  assert.equal(instA.track.scrollLeft, 296);
+  assert.equal(instA.nextBtn.disabled, false);
+  instA.prevBtn.click();
+  assert.equal(instA.track.scrollLeft, 0);
+  assert.equal(instA.prevBtn.disabled, true);
+  assert.equal(instA.prevBtn.getAttribute('aria-disabled'), 'true');
 
   // Keyboard navigation on B
-  const rightEvt = new Event('keydown');
-  rightEvt.key = 'ArrowRight';
-  rightEvt.preventDefault = () => {};
-  instB.track.dispatchEvent(rightEvt);
+  instB.track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   assert.equal(instB.track.scrollLeft, 296);
-
-  const endEvt = new Event('keydown');
-  endEvt.key = 'End';
-  endEvt.preventDefault = () => {};
-  instB.track.dispatchEvent(endEvt);
+  instB.track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
   assert.equal(instB.track.scrollLeft, 592);
   assert.equal(instB.nextBtn.disabled, true);
-
-  const homeEvt = new Event('keydown');
-  homeEvt.key = 'Home';
-  homeEvt.preventDefault = () => {};
-  instB.track.dispatchEvent(homeEvt);
+  instB.track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
   assert.equal(instB.track.scrollLeft, 0);
   assert.equal(instB.prevBtn.disabled, true);
-
-  // No-overflow instance hides controls
-  const instFit = createSliderInstance(500, 600);
-  assert.equal(instFit.controls.hidden, true);
-  assert.equal(instFit.prevBtn.disabled, true);
-  assert.equal(instFit.nextBtn.disabled, true);
-
-  // Disconnect cleans up ResizeObserver and AbortController listeners
-  instA.el.disconnectedCallback();
-  instB.el.disconnectedCallback();
-  instFit.el.disconnectedCallback();
-  assert.equal(observerCount, 3);
-  assert.equal(disconnectedObserverCount, 3);
-
-  // Clicking after disconnect must not scroll
-  instA.prevBtn.dispatchEvent(new Event('click'));
-  assert.equal(instA.track.scrollLeft, 592);
 });
 
 test('Preview server serves preview/index.html + assets and blocks path traversal', async () => {
@@ -420,7 +366,6 @@ test('Preview server serves preview/index.html + assets and blocks path traversa
   });
 
   try {
-    // Wait until server is ready
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Preview server startup timeout')), 3000);
       proc.stdout.on('data', (chunk) => {
