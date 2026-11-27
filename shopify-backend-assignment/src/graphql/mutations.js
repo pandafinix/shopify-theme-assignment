@@ -213,10 +213,23 @@ const INVENTORY_ADJUST_QUANTITIES_MUTATION = `#graphql
   }
 `;
 
+const PRODUCT_DELETE_MUTATION = `#graphql
+  mutation productDelete($input: ProductDeleteInput!) {
+    productDelete(input: $input) {
+      deletedProductId
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
 module.exports = {
   PRODUCT_CREATE_MUTATION,
   PRODUCT_UPDATE_MUTATION,
   PRODUCT_VARIANTS_BULK_UPDATE_MUTATION,
+  PRODUCT_DELETE_MUTATION,
   INVENTORY_ITEM_UPDATE_MUTATION,
   INVENTORY_ACTIVATE_MUTATION,
   INVENTORY_SET_QUANTITIES_MUTATION,

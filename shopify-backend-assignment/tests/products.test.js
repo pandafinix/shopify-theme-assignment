@@ -281,3 +281,23 @@ test('POST and PUT reject direct inventoryQuantity mutation on product/variant w
     db.close();
   }
 });
+
+test('DELETE /api/products/:id deletes a product via productDelete mutation', async () => {
+  const { app, db, calls } = createMockContext(() => ({
+    data: {
+      productDelete: {
+        deletedProductId: 'gid://shopify/Product/555',
+        userErrors: []
+      }
+    }
+  }));
+
+  try {
+    const res = await request(app).delete('/api/products/555');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.deletedProductId, 'gid://shopify/Product/555');
+    assert.equal(calls[0].variables.input.id, 'gid://shopify/Product/555');
+  } finally {
+    db.close();
+  }
+});

@@ -50,6 +50,15 @@ function createProductRouter({ productService }) {
     }
   });
 
+  router.delete('/:id', async (req, res, next) => {
+    try {
+      const result = await productService.deleteProduct(req.params.id);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }
 

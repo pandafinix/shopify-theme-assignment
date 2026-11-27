@@ -3,7 +3,8 @@ const { GET_PRODUCTS_QUERY, GET_PRODUCT_BY_ID_QUERY } = require('../graphql/quer
 const {
   PRODUCT_CREATE_MUTATION,
   PRODUCT_UPDATE_MUTATION,
-  PRODUCT_VARIANTS_BULK_UPDATE_MUTATION
+  PRODUCT_VARIANTS_BULK_UPDATE_MUTATION,
+  PRODUCT_DELETE_MUTATION
 } = require('../graphql/mutations');
 const { NotFoundError, UnprocessableEntityError } = require('../utils/errors');
 
@@ -298,11 +299,29 @@ function createProductService({ shopifyClient, inventoryService }) {
     };
   }
 
+  async function deleteProduct(id) {
+    const productGid = toProductGid(id);
+    const delRes = await shopifyClient.request(PRODUCT_DELETE_MUTATION, {
+      input: { id: productGid }
+    });
+    const delPayload = delRes.data?.productDelete;
+    if (delPayload?.userErrors?.length > 0) {
+      throw new UnprocessableEntityError('Shopify productDelete rejected input', delPayload.userErrors);
+    }
+    if (!delPayload?.deletedProductId) {
+      throw new NotFoundError(`Product ${productGid} not found`);
+    }
+    return {
+      deletedProductId: delPayload.deletedProductId
+    };
+  }
+
   return {
     listProducts,
     getProduct,
     createProduct,
     updateProduct,
+    deleteProduct,
     toProductGid
   };
 }
