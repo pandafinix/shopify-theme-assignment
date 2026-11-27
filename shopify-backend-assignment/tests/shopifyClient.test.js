@@ -126,3 +126,59 @@ test('Logger sanitizeValue redacts tokens, secrets, hmacs, and PII fields recurs
   assert.equal(scrubbed.nested.phone, '[REDACTED]');
   assert.equal(scrubbed.nested.safeTitle, 'Merino Scarf');
 });
+
+test('ShopifyClient getToken refreshes 24h token via client_credentials grant on startup and 401', async () => {
+  let fakeNow = 1_700_000_000_000;
+  let tokenCount = 0;
+  let graphqlCount = 0;
+
+  const config = loadConfig({
+    shopDomain: 'dev-store.myshopify.com',
+    adminAccessToken: 'shpat_initial_expired',
+    clientId: 'client_123',
+    clientSecret: 'shpss_456'
+  });
+
+  const client = createShopifyClient({
+    config,
+    logger: createLogger('error'),
+    nowFn: () => fakeNow,
+    fetchFn: async (url) => {
+      if (url.endsWith('/admin/oauth/access_token')) {
+        tokenCount += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            access_token: `shpat_fresh_${tokenCount}`,
+            expires_in: 86399
+          })
+        };
+      }
+      graphqlCount += 1;
+      if (graphqlCount === 1) {
+        return { ok: false, status: 401, text: async () => 'Unauthorized' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { shop: { name: 'Dev Store' } } })
+      };
+    }
+  });
+
+  const res = await client.request('query { shop { name } }');
+  assert.deepEqual(res.data, { shop: { name: 'Dev Store' } });
+  assert.equal(tokenCount, 1);
+
+  // Subsequent call within 24h uses cached token without refetching
+  const t1 = await client.getToken();
+  assert.equal(t1, 'shpat_fresh_1');
+  assert.equal(tokenCount, 1);
+
+  // Advance clock past 24h -> triggers automatic refresh
+  fakeNow += 86_400_000;
+  const t2 = await client.getToken();
+  assert.equal(t2, 'shpat_fresh_2');
+  assert.equal(tokenCount, 2);
+});

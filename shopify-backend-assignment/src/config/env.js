@@ -21,6 +21,16 @@ function loadConfig(overrides = {}) {
       ? overrides.adminAccessToken
       : process.env.SHOPIFY_ADMIN_ACCESS_TOKEN || ''
   ).trim();
+  const clientId = (
+    overrides.clientId !== undefined
+      ? overrides.clientId
+      : process.env.SHOPIFY_CLIENT_ID || ''
+  ).trim();
+  const clientSecret = (
+    overrides.clientSecret !== undefined
+      ? overrides.clientSecret
+      : process.env.SHOPIFY_CLIENT_SECRET || ''
+  ).trim();
   const webhookSecret = (
     overrides.webhookSecret !== undefined
       ? overrides.webhookSecret
@@ -60,6 +70,8 @@ function loadConfig(overrides = {}) {
     logLevel: overrides.logLevel || process.env.LOG_LEVEL || 'info',
     shopDomain,
     adminAccessToken,
+    clientId,
+    clientSecret,
     webhookSecret,
     apiVersion,
     webhookDbPath,
@@ -73,13 +85,20 @@ function loadConfig(overrides = {}) {
       'write_inventory',
       'read_locations'
     ],
-    isShopifyConfigured() {
+    hasClientCredentials() {
       return Boolean(
-        this.shopDomain &&
-          this.adminAccessToken &&
-          !this.shopDomain.includes('your-dev-store') &&
-          !this.adminAccessToken.includes('replace_with')
+        this.clientId &&
+          this.clientSecret &&
+          !this.clientId.includes('replace_with') &&
+          !this.clientSecret.includes('replace_with')
       );
+    },
+    isShopifyConfigured() {
+      const validDomain = Boolean(this.shopDomain && !this.shopDomain.includes('your-dev-store'));
+      const validToken = Boolean(
+        this.adminAccessToken && !this.adminAccessToken.includes('replace_with')
+      );
+      return validDomain && (validToken || this.hasClientCredentials());
     }
   };
 }
