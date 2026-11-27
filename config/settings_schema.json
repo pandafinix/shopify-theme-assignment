@@ -1,0 +1,21 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "Multipurpose Theme",
+    "theme_author": "Candidate Assessment",
+    "theme_version": "1.0.0",
+    "theme_documentation_url": "https://github.com/pandafinix/shopify-theme-assignment",
+    "theme_support_url": "https://github.com/pandafinix/shopify-theme-assignment"
+  },
+  {
+    "name": "Colors",
+    "settings": [
+      {
+        "type": "color",
+        "id": "primary_color",
+        "label": "Primary Brand Color",
+        "default": "#2563eb"
+      }
+    ]
+  }
+]

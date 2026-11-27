@@ -1,0 +1,85 @@
+{
+  "sections": {
+    "featured_products": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "products",
+        "heading": "Trending Products",
+        "subheading": "Top picks and best-sellers from our catalog.",
+        "show_view_all": true,
+        "cta_text": "Shop All Products",
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "items_to_show": 8,
+        "columns_desktop": 4,
+        "columns_mobile": "1.25",
+        "card_spacing": 16,
+        "background_color": "#ffffff",
+        "card_background": "#f9fafb",
+        "accent_color": "#2563eb"
+      }
+    },
+    "featured_collections": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "collections",
+        "heading": "Curated Collections",
+        "subheading": "Explore categories tailored for your seasonal style.",
+        "show_view_all": true,
+        "cta_text": "Explore Collections",
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "items_to_show": 6,
+        "columns_desktop": 3,
+        "columns_mobile": "1.25",
+        "card_spacing": 20,
+        "background_color": "#f8fafc",
+        "card_background": "#ffffff",
+        "accent_color": "#059669"
+      }
+    },
+    "featured_articles": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "articles",
+        "heading": "Latest from the Journal",
+        "subheading": "In-depth styling guides, designer interviews, and craftsmanship.",
+        "show_view_all": true,
+        "cta_text": "Read the Blog",
+        "enable_slider": true,
+        "show_navigation_arrows": true,
+        "items_to_show": 6,
+        "columns_desktop": 3,
+        "columns_mobile": "1.25",
+        "card_spacing": 20,
+        "background_color": "#ffffff",
+        "card_background": "#f9fafb",
+        "accent_color": "#7c3aed"
+      }
+    },
+    "featured_pages": {
+      "type": "multipurpose-listing",
+      "settings": {
+        "content_type": "pages",
+        "heading": "Company & Guides",
+        "subheading": "Important resources, sustainability initiatives, and size guides.",
+        "show_view_all": false,
+        "enable_slider": false,
+        "show_navigation_arrows": false,
+        "items_to_show": 4,
+        "columns_desktop": 4,
+        "columns_mobile": "1",
+        "card_spacing": 16,
+        "background_color": "#f1f5f9",
+        "card_background": "#ffffff",
+        "accent_color": "#0284c7"
+      }
+    }
+  },
+  "order": [
+    "featured_products",
+    "featured_collections",
+    "featured_articles",
+    "featured_pages"
+  ]
+}

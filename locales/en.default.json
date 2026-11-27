@@ -1,0 +1,9 @@
+{
+  "general": {
+    "view_all": "View all",
+    "sold_out": "Sold out",
+    "on_sale": "Sale",
+    "regular_price": "Regular price",
+    "sale_price": "Sale price"
+  }
+}
