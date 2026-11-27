@@ -169,6 +169,14 @@ The preview renders **5 independent section instances** on one page (Products sl
 
 ---
 
-## 5. Known Limitations (Part 1)
+## 6. Known Limitations (Part 1)
 - **Local Preview vs. Live Shopify Liquid Engine:** `preview/index.html` faithfully reproduces the DOM output of `sections/multipurpose-listing.liquid` and loads the exact `assets/multipurpose-listing.css` and `assets/multipurpose-listing.js`, because Node.js cannot natively execute Shopify's proprietary Liquid tags (`image_url`, `image_tag`, `routes`, `collections`). Final end-to-end verification in a Shopify development store (`shopify theme dev` / Theme Editor) should be performed when uploading the theme.
 - **Native Page Images:** Shopify's `Page` resource has no built-in featured image field; images on Page cards rely either on the `Page Card` block's `image_picker` or the optional `custom.featured_image` metafield definition.
+
+---
+
+## 7. Parts 2 & 3 — Backend & Centralized Master Logs (`shopify-backend-assignment/`)
+All Part 2 (Product & Inventory GraphQL `2026-10` REST API + raw-body HMAC webhook) and Part 3 (Multi-Store Centralized Master Logs MVP, `AES-256-GCM` secret encryption, tenant-scoped `X-Store-Key` / `X-Master-Admin-Key` auth, IST dashboard, CSV export) deliverables live self-contained inside `shopify-backend-assignment/`:
+- [`shopify-backend-assignment/README.md`](./shopify-backend-assignment/README.md) — API endpoints, `getToken()` 24h refresh helper, Postman collection, live demo script, redacted sample payloads, and live smoke-test checklist.
+- [`shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md`](./shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md) — Mermaid architecture diagrams, Platform-Limitations Coverage Matrix (Section 3.10), and all 7 Section 3.11 Walkthrough Q&A defense answers.
+

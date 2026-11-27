@@ -1,7 +1,8 @@
-# Shopify Technical Assignment — Part 2: Product Management & Webhook Backend
+# Shopify Technical Assignment — Parts 2 & 3: Product Management, Webhooks & Centralized Master Logs
 
 **Self-Contained Directory:** `shopify-backend-assignment/` (ready for standalone repository migration)  
-**Stack:** Node.js (`>=22.5.0`), Express 4, Shopify Admin GraphQL API (`2026-10`), `node:sqlite` (SQLite persistence)
+**Stack:** Node.js (`>=22.5.0`), Express 4, Shopify Admin GraphQL API (`2026-10`), `node:sqlite` (SQLite persistence with `schema_migrations`)  
+**Deep-Dive Docs:** See [`ARCHITECTURE-AND-WALKTHROUGH.md`](./ARCHITECTURE-AND-WALKTHROUGH.md) for the full Mermaid diagrams, Platform-Limitations Coverage Matrix, and all 7 Section 3.11 Walkthrough Q&A defense answers.
 
 ---
 
@@ -22,7 +23,7 @@ Configure only these 5 scopes on your Shopify Custom/Dev App:
 | Scope | Used By | Justification |
 | :--- | :--- | :--- |
 | `read_products` | `GET /api/products`, `GET /api/products/:id`, `PUT /api/products/:id` | Read paginated products, variants, and linked `InventoryItem` GIDs. |
-| `write_products` | `POST /api/products`, `PUT /api/products/:id` | Execute `productCreate`, `productUpdate`, and `productVariantsBulkUpdate`. |
+| `write_products` | `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id` | Execute `productCreate`, `productUpdate`, `productVariantsBulkUpdate`, and `productDelete`. |
 | `read_inventory` | `GET /api/products/:id` | Read `InventoryItem.tracked` status and `InventoryLevel` quantities per location. |
 | `write_inventory` | `POST /api/products`, `PUT /api/products/:id` | Execute `inventoryItemUpdate`, `inventoryActivate`, `inventorySetQuantities`, and `inventoryAdjustQuantities`. |
 | `read_locations` | `POST /api/products`, `PUT /api/products/:id` | Query active fulfillment `Location` GIDs when `locationId` is not explicitly provided. |
@@ -45,29 +46,50 @@ shopify-backend-assignment/
 │   │   └── mutations.js               # 2026-10 mutations + @idempotent(key:) inventory operations
 │   ├── middleware/
 │   │   ├── verifyWebhook.js           # Raw-Buffer HMAC-SHA256 verification (crypto.timingSafeEqual)
+│   │   ├── tenantAuth.js              # X-Store-Key / X-Master-Admin-Key tenant enforcement
 │   │   ├── requestValidator.js        # Query/body validation + 422 rejection of product.inventoryQuantity
 │   │   └── errorHandler.js            # Structured error responses
 │   ├── routes/
-│   │   ├── productRoutes.js           # GET /api/products, GET /:id, POST /, PUT /:id
-│   │   └── webhookRoutes.js           # POST /api/webhooks/products-update, GET /api/webhooks/events
+│   │   ├── productRoutes.js           # GET /api/products, GET /:id, POST /, PUT /:id, DELETE /:id
+│   │   ├── webhookRoutes.js           # POST /api/webhooks/products-update, GET /api/webhooks/events
+│   │   ├── storeRoutes.js             # POST /api/stores/connect, /:id/disconnect, GET /api/stores
+│   │   ├── masterWebhookRoutes.js     # POST /api/webhooks/shopify, POST /api/webhooks/deployments
+│   │   └── activityRoutes.js          # GET /api/activities, /summary, /export, /:id
 │   ├── services/
-│   │   ├── shopifyClient.js           # Fetch GraphQL client with 429/THROTTLED/network retry backoff
+│   │   ├── shopifyClient.js           # GraphQL client: getToken() 24h refresh + 429/THROTTLED backoff
 │   │   ├── inventoryService.js        # Location-aware tracked + set/activate/adjust inventory logic
 │   │   ├── productService.js          # Product & variant orchestration
-│   │   └── webhookService.js          # Atomic SQLite deduplication & persistence
-│   └── utils/
-│       ├── errors.js                  # Typed HTTP error classes (400, 401, 404, 422, 429, 502, 503)
-│       └── logger.js                  # Structured JSON logger with recursive secret/PII redaction
+│   │   ├── webhookService.js          # Part 2 atomic SQLite deduplication & persistence
+│   │   ├── storeService.js            # Multi-store onboarding with AES-256-GCM & SHA-256 keys
+│   │   ├── activityNormalizer.js      # Event classification + honest actor attribution
+│   │   └── activityService.js         # Part 3 deduplication, out-of-order guard, snapshot diff, CSV
+│   ├── utils/
+│   │   ├── errors.js                  # Typed HTTP error classes (400, 401, 403, 404, 422, 429, 502, 503)
+│   │   ├── logger.js                  # Structured JSON logger with recursive secret/PII redaction
+│   │   ├── crypto.js                  # AES-256-GCM encryption, SHA-256 API key hash, timingSafeEqual
+│   │   └── time.js                    # UTC ISO-8601 & Asia/Kolkata (IST) formatters
+│   └── public/
+│       └── dashboard.html             # Master Logs Dashboard (GET /dashboard)
 ├── postman/
 │   └── shopify-backend-assignment.postman_collection.json
 ├── tests/
 │   ├── products.test.js
 │   ├── inventory.test.js
 │   ├── webhooks.test.js
-│   └── shopifyClient.test.js
+│   ├── shopifyClient.test.js
+│   └── masterLogs.test.js
+├── ARCHITECTURE-AND-WALKTHROUGH.md    # Mermaid diagrams, Section 3.11 Q&A, Coverage Matrix
 ├── .env.example
 └── package.json
 ```
+
+### Authentication & 24-Hour Token Refresh (`getToken()` + `client_credentials` Grant)
+Shopify Dev Dashboard custom apps issue short-lived Admin API access tokens (`expires_in: 86399` seconds / ~24 hours) via the OAuth `client_credentials` grant rather than permanent static tokens:
+- **Configuration (`src/config/env.js`):** Supports `SHOPIFY_ADMIN_ACCESS_TOKEN` (initial or static token) alongside `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`.
+- **Automatic Refresh (`src/services/shopifyClient.js` -> `getToken(forceRefresh)`):**
+  1. Checks an in-memory cached token against `cachedTokenExpiresAtMs - 60_000` (a **60-second safety margin** before the 24-hour expiry).
+  2. When no valid token is cached (or `forceRefresh = true`), `getToken()` issues `POST https://{SHOPIFY_SHOP_DOMAIN}/admin/oauth/access_token` (`Content-Type: application/x-www-form-urlencoded`) with `grant_type=client_credentials`, `client_id`, and `client_secret`, then caches the returned `access_token` and `expires_in`.
+  3. If an in-flight GraphQL request receives **HTTP `401 Unauthorized`** (e.g., a pre-seeded 24h token expired mid-run), `request()` invokes `await getToken(true)` and automatically retries the GraphQL call once with the refreshed token.
 
 ### Proof of Route-Scoped Raw Body Middleware Order (`src/app.js`)
 No global `express.json()` is registered anywhere on `app`. Instead, parsers are strictly scoped per mount path in `src/app.js`:
@@ -149,6 +171,9 @@ curl -X PUT http://localhost:4000/api/products/8001001 \
     "variants": [{ "id": "9001001", "price": "119.00" }],
     "inventory": { "locationId": "gid://shopify/Location/68712345678", "quantity": 40 }
   }'
+
+# Delete a product
+curl -X DELETE http://localhost:4000/api/products/8001001
 ```
 
 ### Postman Collection
@@ -183,7 +208,7 @@ Import `postman/shopify-backend-assignment.postman_collection.json`. Update the 
 Plaintext webhook secrets and Admin tokens are **never** persisted to SQLite (`stores` table):
 - **Algorithm:** Authenticated **AES-256-GCM** (`src/utils/crypto.js`), encoded as `aes-256-gcm:v1:<12-byte-iv-hex>:<16-byte-auth-tag-hex>:<ciphertext-hex>`.
 - **Key Management:** Derived from the `MASTER_ENCRYPTION_KEY` environment variable (64 hex characters / 32 bytes; in non-production environments without a key set, a deterministic process-local SHA-256 fallback is used solely for local tests; `NODE_ENV=production` fails loudly with HTTP `503` if `MASTER_ENCRYPTION_KEY` is missing).
-- **API Key Storage:** Generated `X-Store-Key` credentials (`mpsk_...`) are shown once at `POST /api/stores/connect` and stored only as a SHA-256 digest (`api_key_hash`).
+- **API Key Storage:** Generated `X-Store-Key` credentials (`msk_...`) are shown once at `POST /api/stores/connect` and stored only as a SHA-256 digest (`api_key_hash`).
 
 ### Tenant Authorization & Production RBAC Design
 - **Current MVP Enforcement (`src/middleware/tenantAuth.js`):**
@@ -269,5 +294,40 @@ Plaintext webhook secrets and Admin tokens are **never** persisted to SQLite (`s
 }
 ```
 
-> **Note:** Full Part 3 architecture diagram, walkthrough Q&A defense notes (Section 3.11), and Shopify platform limitation summary will be finalized in the post-live-testing polish milestone.
+---
+
+## 9. Architecture Diagram, Coverage Matrix & Live Smoke-Test Status
+
+```mermaid
+flowchart LR
+  Stores["Shopify Stores A..N<br/>(products/*, collections/*, discounts/*, themes/*)"] -->|"X-Shopify-Hmac-Sha256"| Raw["express.raw()<br/>/api/webhooks/shopify"]
+  CI["Git / CI-CD<br/>(Theme Deployments)"] -->|"X-Hub-Signature-256"| RawDep["express.raw()<br/>/api/webhooks/deployments"]
+  Raw & RawDep --> Verify["Decrypt AES-256-GCM Secret<br/>+ timingSafeEqual HMAC"]
+  Verify --> Norm["Normalize + Deduplicate<br/>+ Snapshot Diff + IST"]
+  Norm --> DB[("SQLite (WAL)<br/>stores, activities,<br/>resource_snapshots, webhook_deliveries")]
+  DB --> Tenant["tenantAuth.js<br/>(X-Store-Key / X-Master-Admin-Key)"]
+  Tenant --> Dash["GET /dashboard + CSV Export"]
+```
+
+### Platform-Limitations Coverage Matrix (Summary)
+| Capability | Status in MVP | Honest Boundary |
+| --- | --- | --- |
+| Product CRUD + `@idempotent` Inventory (`2026-10`) | Verified (`GET/POST/PUT/DELETE`) | Direct `inventoryQuantity` on product/variant rejected with `422`. |
+| Multi-store `products/*`, `collections/*`, `discounts/*`, `themes/*` | Verified (`POST /api/webhooks/shopify`) | Standard webhooks omit staff actor identity (`Unknown / not supplied by event source`) and omit prior state (diff computed via timestamp-safe snapshots on 2nd+ update). |
+| Git / CI-CD Theme Deployments | Verified (`POST /api/webhooks/deployments`) | Captures verified `author`, `commitSha`, `branch`, `targetThemeId`; Shopify Admin `themes/*` does not emit Liquid line-level diffs. |
+| Complete Admin Activity / Plus Staff Audit Logs | Documented production supplement | Requires async Shopify GraphQL `events` (`BasicEvent`) enrichment or Shopify Plus Audit API where permitted. |
+
+> Full diagrams, all 7 **Section 3.11 Architecture Walkthrough Q&A** answers, and the detailed coverage matrix live in [`ARCHITECTURE-AND-WALKTHROUGH.md`](./ARCHITECTURE-AND-WALKTHROUGH.md).
+
+### Live Dev-Store Smoke-Test Status
+| Step | Scope | Status |
+| --- | --- | --- |
+| Automated Unit & Integration Suite (`npm test`) | 21/21 passing (Parts 2 & 3) | **PASSED** |
+| `3a` | `GET /health` (`shopifyConfigured: true`, API `2026-10`) | **PASSED** |
+| `3d` (Sandbox store onboarding) | `POST /api/stores/connect` (`kuswv1-w1.myshopify.com`) | **PASSED** |
+| `3b` | `GET /api/products` against live `kuswv1-w1.myshopify.com` | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
+| `3c` | `POST` -> `PUT` -> `DELETE` `"SMOKE TEST DELETE ME"` | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
+| `3e` | First live `products/update` webhook -> IST + Unknown-Actor badge | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
+| `3f` | Second live `products/update` -> Before/After diff + CSV export | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
+
 
