@@ -1,643 +1,689 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shopify Theme Multipurpose Listing Section Preview</title>
-  <link rel="stylesheet" href="../assets/multipurpose-listing.css">
-  <style>
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: #f3f4f6;
-      color: #111827;
-    }
-    .preview-banner {
-      background: #1e293b;
-      color: #f8fafc;
-      padding: 16px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-    }
-    .preview-banner h1 {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 600;
-    }
-    .preview-banner p {
-      margin: 4px 0 0 0;
-      font-size: 0.8125rem;
-      color: #94a3b8;
-    }
-    .preview-tabs {
-      display: flex;
-      gap: 8px;
-    }
-    .preview-tab-btn {
-      background: #334155;
-      color: #f1f5f9;
-      border: 1px solid #475569;
-      padding: 8px 14px;
-      border-radius: 6px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .preview-tab-btn:hover {
-      background: #475569;
-    }
-    .preview-tab-btn.active {
-      background: #2563eb;
-      border-color: #3b82f6;
-      color: #ffffff;
-    }
-    .preview-section-title {
-      max-width: 1320px;
-      margin: 24px auto 0;
-      padding: 0 20px;
-      font-size: 0.875rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-      font-weight: 700;
-    }
-  </style>
-</head>
-<body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Part 1 Preview — Reusable Multipurpose Listing Section</title>
+    <link rel="stylesheet" href="/assets/multipurpose-listing.css">
+    <script src="/assets/multipurpose-listing.js" defer></script>
+    <style>
+      :root {
+        --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font-sans);
+        color: #111827;
+        background: #e2e8f0;
+        overflow-x: clip;
+      }
+      .preview-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 24px;
+        background: #0f172a;
+        color: #f8fafc;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .preview-toolbar__title {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        margin: 0;
+      }
+      .preview-toolbar__controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .preview-btn {
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.08);
+        color: #f8fafc;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .preview-btn[aria-pressed="true"] {
+        background: #2563eb;
+        border-color: #3b82f6;
+      }
+      .preview-status {
+        font-size: 0.8125rem;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        font-weight: 600;
+      }
+      .preview-viewport {
+        margin: 0 auto;
+        width: 100%;
+        background: #ffffff;
+        transition: max-width 0.25s ease;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="preview-toolbar">
+      <h1 class="preview-toolbar__title">Shopify OS 2.0 Preview — Multipurpose Listing (5 Live Instances)</h1>
+      <div class="preview-toolbar__controls">
+        <button type="button" class="preview-btn" data-width="100%" aria-pressed="true">Full Width</button>
+        <button type="button" class="preview-btn" data-width="1024px" aria-pressed="false">Tablet (1024px)</button>
+        <button type="button" class="preview-btn" data-width="390px" aria-pressed="false">Mobile (390px)</button>
+        <span id="overflow-status" class="preview-status">Overflow check: OK (0px)</span>
+      </div>
+    </header>
 
-  <header class="preview-banner">
-    <div>
-      <h1>Shopify Reusable Multipurpose Listing Section</h1>
-      <p>Demonstration of all 4 content types, responsive slider, touch swipe, keyboard navigation & accessibility</p>
-    </div>
-    <div class="preview-tabs">
-      <button class="preview-tab-btn active" onclick="filterType('all')">Show All</button>
-      <button class="preview-tab-btn" onclick="filterType('products')">Products</button>
-      <button class="preview-tab-btn" onclick="filterType('collections')">Collections</button>
-      <button class="preview-tab-btn" onclick="filterType('articles')">Articles</button>
-      <button class="preview-tab-btn" onclick="filterType('pages')">Pages</button>
-    </div>
-  </header>
-
-  <!-- ==================== 1. PRODUCTS INSTANCE ==================== -->
-  <div class="preview-instance" id="instance-products">
-    <div class="preview-section-title">Type 1: Products Listing (Slider Mode)</div>
-    <div
-      id="shopify-section-products-demo"
-      class="mpl-section-wrapper"
-      style="
-        --mpl-columns-desktop: 4;
-        --mpl-columns-mobile: 1.25;
-        --mpl-spacing: 16px;
-        --mpl-section-bg: #ffffff;
-        --mpl-section-text: #111827;
-        --mpl-card-bg: #f9fafb;
-        --mpl-card-text: #1f2937;
-        --mpl-accent: #2563eb;
-        --mpl-padding-top: 36px;
-        --mpl-padding-bottom: 36px;
-      "
-    >
-      <div class="mpl-container">
-        <div class="mpl-header">
-          <div class="mpl-header__content">
-            <h2 class="mpl-heading">Featured Summer Collection</h2>
-            <p class="mpl-subheading">Crafted from sustainable materials with timeless design.</p>
-          </div>
-          <div class="mpl-header__actions">
-            <a href="#" class="mpl-view-all-link">
-              <span>View All Products</span>
-              <svg class="mpl-view-all-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-              </svg>
-            </a>
-            <div class="mpl-slider-controls">
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--prev" data-direction="prev" aria-label="Previous items" disabled>
-                <svg class="mpl-icon mpl-icon--arrow-prev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--next" data-direction="next" aria-label="Next items">
-                <svg class="mpl-icon mpl-icon--arrow-next" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
+    <main id="preview-stage" class="preview-viewport">
+      <!-- INSTANCE 1: PRODUCTS (SLIDER) -->
+      <section id="shopify-section-products-1" class="shopify-section shopify-section--multipurpose-listing">
+        <div
+          id="mpl-section-products-1"
+          class="mpl-section"
+          data-section-id="products-1"
+          style="
+            --mpl-columns-desktop: 4;
+            --mpl-slider-columns-mobile: 1.25;
+            --mpl-grid-columns-mobile: 1;
+            --mpl-spacing: 16px;
+            --mpl-section-bg: #ffffff;
+            --mpl-section-text: #111827;
+            --mpl-card-bg: #f8fafc;
+            --mpl-card-text: #1f2937;
+            --mpl-accent: #1d4ed8;
+            --mpl-padding-top: 48px;
+            --mpl-padding-bottom: 48px;
+          "
+        >
+          <mpl-listing class="mpl-container" data-section-id="products-1" data-enable-slider="true">
+            <div class="mpl-header">
+              <div class="mpl-header__text">
+                <h2 id="mpl-heading-products-1" class="mpl-heading">Featured Products</h2>
+                <p class="mpl-subheading">Includes sale compare-at pricing, sold-out state, metafields, and missing-image fallback.</p>
+              </div>
+              <div class="mpl-header__actions">
+                <a href="#products" class="mpl-view-all">
+                  <span>Shop all products</span>
+                  <svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+                </a>
+                <div class="mpl-controls" role="group" aria-label="Carousel navigation">
+                  <button type="button" class="mpl-arrow mpl-arrow--prev" data-direction="prev" aria-label="Previous items" aria-controls="mpl-track-products-1" disabled>
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.5 15l-5-5 5-5"></path></svg>
+                  </button>
+                  <button type="button" class="mpl-arrow mpl-arrow--next" data-direction="next" aria-label="Next items" aria-controls="mpl-track-products-1">
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 5l5 5-5 5"></path></svg>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div class="mpl-track-container mpl-track-container--slider" data-mpl-section-id="products-demo" data-enable-slider="true">
-          <div class="mpl-track" tabindex="0" role="region" aria-label="Products Slider">
-            <!-- Product 1 -->
-            <article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#e0f2fe; color:#0369a1; font-weight:bold;">Leather Weekender Bag</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--sale">Sale</span>
-                  <span class="mpl-badge mpl-badge--custom">Eco-Friendly</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Artisan Goods</div>
-                <h3 class="mpl-card__title"><a href="#">Full-Grain Leather Weekender Bag</a></h3>
-                <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material: </span>Italian Vachetta</p>
-                <div class="mpl-card__price-wrapper">
-                  <span class="mpl-card__price mpl-card__price--sale">$240.00</span>
-                  <s class="mpl-card__price mpl-card__price--compare">$295.00</s>
-                </div>
-              </div>
-            </article>
-
-            <!-- Product 2 -->
-            <article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#fef3c7; color:#b45309; font-weight:bold;">Merino Wool Sweater</div>
-                </a>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Nordic Knits</div>
-                <h3 class="mpl-card__title"><a href="#">Merino Wool Minimalist Crewneck</a></h3>
-                <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material: </span>100% Extrafine Merino</p>
-                <div class="mpl-card__price-wrapper">
-                  <span class="mpl-card__price">$165.00</span>
-                </div>
-              </div>
-            </article>
-
-            <!-- Product 3 -->
-            <article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#f1f5f9; color:#475569; font-weight:bold;">Chronograph Watch</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--soldout">Sold out</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Horology Studio</div>
-                <h3 class="mpl-card__title"><a href="#">Classic Chronograph Automatic</a></h3>
-                <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material: </span>Sapphire & 316L Steel</p>
-                <div class="mpl-card__price-wrapper">
-                  <span class="mpl-card__price">$420.00</span>
-                </div>
-              </div>
-            </article>
-
-            <!-- Product 4 -->
-            <article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#dcfce7; color:#15803d; font-weight:bold;">Canvas Low Tops</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--custom">New Arrival</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Sole Studio</div>
-                <h3 class="mpl-card__title"><a href="#">Organic Canvas Everyday Low Tops</a></h3>
-                <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material: </span>Organic Cotton & Natural Gum</p>
-                <div class="mpl-card__price-wrapper">
-                  <span class="mpl-card__price">$110.00</span>
-                </div>
-              </div>
-            </article>
-
-            <!-- Product 5 -->
-            <article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#fae8ff; color:#a21caf; font-weight:bold;">Silk Pocket Square</div>
-                </a>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Atelier Milan</div>
-                <h3 class="mpl-card__title"><a href="#">Hand-Rolled Twill Silk Square</a></h3>
-                <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material: </span>Mulberry Silk</p>
-                <div class="mpl-card__price-wrapper">
-                  <span class="mpl-card__price">$65.00</span>
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 2. COLLECTIONS INSTANCE ==================== -->
-  <div class="preview-instance" id="instance-collections">
-    <div class="preview-section-title">Type 2: Collections Listing (Slider Mode)</div>
-    <div
-      id="shopify-section-collections-demo"
-      class="mpl-section-wrapper"
-      style="
-        --mpl-columns-desktop: 3;
-        --mpl-columns-mobile: 1.25;
-        --mpl-spacing: 20px;
-        --mpl-section-bg: #f8fafc;
-        --mpl-section-text: #111827;
-        --mpl-card-bg: #ffffff;
-        --mpl-card-text: #1f2937;
-        --mpl-accent: #059669;
-        --mpl-padding-top: 36px;
-        --mpl-padding-bottom: 36px;
-      "
-    >
-      <div class="mpl-container">
-        <div class="mpl-header">
-          <div class="mpl-header__content">
-            <h2 class="mpl-heading">Shop By Collection</h2>
-            <p class="mpl-subheading">Find curated edits crafted for everyday living.</p>
-          </div>
-          <div class="mpl-header__actions">
-            <a href="#" class="mpl-view-all-link">
-              <span>All Collections</span>
-              <svg class="mpl-view-all-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-              </svg>
-            </a>
-            <div class="mpl-slider-controls">
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--prev" data-direction="prev" aria-label="Previous items" disabled>
-                <svg class="mpl-icon mpl-icon--arrow-prev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--next" data-direction="next" aria-label="Next items">
-                <svg class="mpl-icon mpl-icon--arrow-next" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
+            <div class="mpl-track-wrap mpl-track-wrap--slider" role="region" aria-labelledby="mpl-heading-products-1" aria-roledescription="Carousel">
+              <ul id="mpl-track-products-1" class="mpl-track" role="list" tabindex="0" aria-label="Use arrow keys to scroll items horizontally">
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" decoding="async" alt="Merino Crewneck Sweater in forest green" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23dbeafe'/%3E%3Cpath d='M120 110l45-25h70l45 25 35 60-35 20-20-30v145H140V160l-20 30-35-20z' fill='%231e3a8a'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges">
+                        <span class="mpl-badge mpl-badge--sale">Sale</span>
+                        <span class="mpl-badge mpl-badge--custom">Bestseller</span>
+                      </div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Northwind Studio</p>
+                      <h3 class="mpl-card__title"><a href="#p1" class="mpl-card__primary-link">Merino Crewneck Sweater</a></h3>
+                      <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material:</span> <span>100% Extrafine Merino</span></p>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price mpl-card__price--sale">$98.00</span>
+                        <s class="mpl-card__price-compare">$135.00</s>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" decoding="async" alt="Waxed Canvas Weekender Tote" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23fef3c7'/%3E%3Crect x='100' y='140' width='200' height='170' rx='16' fill='%2392400e'/%3E%3Cpath d='M150 140v-30a50 50 0 01100 0v30' fill='none' stroke='%2378350f' stroke-width='14'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges">
+                        <span class="mpl-badge mpl-badge--custom">New Arrival</span>
+                      </div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Harbor Goods</p>
+                      <h3 class="mpl-card__title"><a href="#p2" class="mpl-card__primary-link">Waxed Canvas Weekender Tote</a></h3>
+                      <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material:</span> <span>18oz Scottish Waxed Cotton</span></p>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price">$145.00</span>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" decoding="async" alt="Minimalist Field Watch" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23e2e8f0'/%3E%3Crect x='172' y='65' width='56' height='270' rx='10' fill='%23334155'/%3E%3Ccircle cx='200' cy='200' r='68' fill='%23f8fafc' stroke='%230f172a' stroke-width='10'/%3E%3Cpath d='M200 155v45l30 18' fill='none' stroke='%230f172a' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges">
+                        <span class="mpl-badge mpl-badge--soldout">Sold out</span>
+                      </div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Chronos Atelier</p>
+                      <h3 class="mpl-card__title"><a href="#p3" class="mpl-card__primary-link">Minimalist Field Watch 38mm</a></h3>
+                      <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material:</span> <span>Brushed Titanium</span></p>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price">$280.00</span>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <div class="mpl-card__placeholder" role="img" aria-label="Stoneware Pour-Over Set - No image available">
+                        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
+                        <span class="mpl-card__placeholder-text">No image available</span>
+                      </div>
+                      <div class="mpl-card__badges">
+                        <span class="mpl-badge mpl-badge--sale">Sale</span>
+                      </div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Kiln &amp; Clay</p>
+                      <h3 class="mpl-card__title"><a href="#p4" class="mpl-card__primary-link">Stoneware Pour-Over Set</a></h3>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price mpl-card__price--sale">From $54.00</span>
+                        <s class="mpl-card__price-compare">$72.00</s>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" decoding="async" alt="Selvedge Denim Overshirt" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23e0e7ff'/%3E%3Crect x='115' y='100' width='170' height='210' rx='18' fill='%23312e81'/%3E%3Cline x1='200' y1='100' x2='200' y2='310' stroke='%23818cf8' stroke-width='4'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Okayama Loom</p>
+                      <h3 class="mpl-card__title"><a href="#p5" class="mpl-card__primary-link">Selvedge Denim Overshirt</a></h3>
+                      <p class="mpl-card__attribute"><span class="mpl-card__attribute-label">Material:</span> <span>12oz Organic Cotton</span></p>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price">$168.00</span>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" decoding="async" alt="Vegetable-Tanned Cardholder" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23fce7f3'/%3E%3Crect x='90' y='130' width='220' height='140' rx='18' fill='%239d174d'/%3E%3Cline x1='110' y1='180' x2='290' y2='180' stroke='%23fbcfe8' stroke-width='4'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Tannery Row</p>
+                      <h3 class="mpl-card__title"><a href="#p6" class="mpl-card__primary-link">Vegetable-Tanned Cardholder</a></h3>
+                      <div class="mpl-card__price-row">
+                        <span class="mpl-card__price">$65.00</span>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              </ul>
             </div>
-          </div>
+            <div class="mpl-live-region visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          </mpl-listing>
         </div>
+      </section>
 
-        <div class="mpl-track-container mpl-track-container--slider" data-mpl-section-id="collections-demo" data-enable-slider="true">
-          <div class="mpl-track" tabindex="0" role="region" aria-label="Collections Slider">
-            <!-- Collection 1 -->
-            <article class="mpl-card mpl-card--collection" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#ecfdf5; color:#047857; font-weight:bold;">Outerwear & Coats</div>
+      <!-- INSTANCE 2: COLLECTIONS (SLIDER) -->
+      <section id="shopify-section-collections-1" class="shopify-section shopify-section--multipurpose-listing">
+        <div
+          id="mpl-section-collections-1"
+          class="mpl-section"
+          data-section-id="collections-1"
+          style="
+            --mpl-columns-desktop: 3;
+            --mpl-slider-columns-mobile: 1.25;
+            --mpl-grid-columns-mobile: 1;
+            --mpl-spacing: 20px;
+            --mpl-section-bg: #f8fafc;
+            --mpl-section-text: #111827;
+            --mpl-card-bg: #ffffff;
+            --mpl-card-text: #1f2937;
+            --mpl-accent: #047857;
+            --mpl-padding-top: 48px;
+            --mpl-padding-bottom: 48px;
+          "
+        >
+          <mpl-listing class="mpl-container" data-section-id="collections-1" data-enable-slider="true">
+            <div class="mpl-header">
+              <div class="mpl-header__text">
+                <h2 id="mpl-heading-collections-1" class="mpl-heading">Shop by Collection</h2>
+                <p class="mpl-subheading">Curated categories with collection tagline metafields and product counts.</p>
+              </div>
+              <div class="mpl-header__actions">
+                <a href="#collections" class="mpl-view-all">
+                  <span>Explore collections</span>
+                  <svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
                 </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--count">28 items</span>
+                <div class="mpl-controls" role="group" aria-label="Carousel navigation">
+                  <button type="button" class="mpl-arrow mpl-arrow--prev" data-direction="prev" aria-label="Previous items" aria-controls="mpl-track-collections-1" disabled>
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.5 15l-5-5 5-5"></path></svg>
+                  </button>
+                  <button type="button" class="mpl-arrow mpl-arrow--next" data-direction="next" aria-label="Next items" aria-controls="mpl-track-collections-1">
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 5l5 5-5 5"></path></svg>
+                  </button>
                 </div>
               </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Winter Readiness</div>
-                <h3 class="mpl-card__title"><a href="#">Technical Outerwear & Trench Coats</a></h3>
-                <div class="mpl-card__excerpt">Weatherproof performance shells, wool topcoats, and insulated jackets designed for urban transit.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Explore Collection &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Collection 2 -->
-            <article class="mpl-card mpl-card--collection" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#fff7ed; color:#c2410c; font-weight:bold;">Footwear & Boots</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--count">19 items</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Handmade Soles</div>
-                <h3 class="mpl-card__title"><a href="#">Goodyear-Welted Footwear</a></h3>
-                <div class="mpl-card__excerpt">Handcrafted leather Chelsea boots, derby shoes, and clean low-top sneakers.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Explore Collection &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Collection 3 -->
-            <article class="mpl-card mpl-card--collection" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#f5f3ff; color:#6d28d9; font-weight:bold;">Everyday Carry & Bags</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--count">14 items</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Travel Companions</div>
-                <h3 class="mpl-card__title"><a href="#">Modern Travel & Everyday Carry</a></h3>
-                <div class="mpl-card__excerpt">Waxed canvas backpacks, padded laptop sleeves, and durable cardholders.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Explore Collection &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Collection 4 -->
-            <article class="mpl-card mpl-card--collection" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#e0f2fe; color:#0369a1; font-weight:bold;">Home & Living</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--count">32 items</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Living Well</div>
-                <h3 class="mpl-card__title"><a href="#">Minimalist Homeware & Accents</a></h3>
-                <div class="mpl-card__excerpt">Ceramic tableware, hand-poured soy candles, and textured linen throws.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Explore Collection &rarr;</a>
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 3. ARTICLES INSTANCE ==================== -->
-  <div class="preview-instance" id="instance-articles">
-    <div class="preview-section-title">Type 3: Blog Articles Listing (Slider Mode)</div>
-    <div
-      id="shopify-section-articles-demo"
-      class="mpl-section-wrapper"
-      style="
-        --mpl-columns-desktop: 3;
-        --mpl-columns-mobile: 1.25;
-        --mpl-spacing: 20px;
-        --mpl-section-bg: #ffffff;
-        --mpl-section-text: #111827;
-        --mpl-card-bg: #f9fafb;
-        --mpl-card-text: #1f2937;
-        --mpl-accent: #7c3aed;
-        --mpl-padding-top: 36px;
-        --mpl-padding-bottom: 36px;
-      "
-    >
-      <div class="mpl-container">
-        <div class="mpl-header">
-          <div class="mpl-header__content">
-            <h2 class="mpl-heading">Stories from the Workshop</h2>
-            <p class="mpl-subheading">Design essays, sustainability reports, and artisan profiles.</p>
-          </div>
-          <div class="mpl-header__actions">
-            <a href="#" class="mpl-view-all-link">
-              <span>Read Journal</span>
-              <svg class="mpl-view-all-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-              </svg>
-            </a>
-            <div class="mpl-slider-controls">
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--prev" data-direction="prev" aria-label="Previous items" disabled>
-                <svg class="mpl-icon mpl-icon--arrow-prev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button type="button" class="mpl-slider-arrow mpl-slider-arrow--next" data-direction="next" aria-label="Next items">
-                <svg class="mpl-icon mpl-icon--arrow-next" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
             </div>
-          </div>
-        </div>
 
-        <div class="mpl-track-container mpl-track-container--slider" data-mpl-section-id="articles-demo" data-enable-slider="true">
-          <div class="mpl-track" tabindex="0" role="region" aria-label="Articles Slider">
-            <!-- Article 1 -->
-            <article class="mpl-card mpl-card--article" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#ede9fe; color:#5b21b6; font-weight:bold;">Editorial Photo: Leathercraft</div>
+            <div class="mpl-track-wrap mpl-track-wrap--slider" role="region" aria-labelledby="mpl-heading-collections-1" aria-roledescription="Carousel">
+              <ul id="mpl-track-collections-1" class="mpl-track" role="list" tabindex="0">
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--collection">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Winter Layering collection" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23d1fae5'/%3E%3Ccircle cx='240' cy='180' r='90' fill='%23047857'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">18 items</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Cold-weather essentials</p>
+                      <h3 class="mpl-card__title"><a href="#c1" class="mpl-card__primary-link">Winter Layering</a></h3>
+                      <p class="mpl-card__excerpt">Breathable wool knitwear and insulated outerwear designed for wet coastal climates.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>View collection</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--collection">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Everyday Carry collection" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23fef3c7'/%3E%3Crect x='140' y='90' width='200' height='180' rx='24' fill='%23b45309'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">12 items</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Built for commute</p>
+                      <h3 class="mpl-card__title"><a href="#c2" class="mpl-card__primary-link">Everyday Carry</a></h3>
+                      <p class="mpl-card__excerpt">Heavyweight canvas bags, modular pouches, and brass hardware made to patina.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>View collection</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--collection">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Home & Ceramic Tableware" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23e0f2fe'/%3E%3Cpolygon points='240,70 350,270 130,270' fill='%230369a1'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">24 items</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Small-batch studio</p>
+                      <h3 class="mpl-card__title"><a href="#c3" class="mpl-card__primary-link">Home &amp; Ceramic Tableware</a></h3>
+                      <p class="mpl-card__excerpt">Hand-thrown mugs, carafes, and stoneware serving bowls fired in small batches.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>View collection</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--collection">
+                    <div class="mpl-card__media">
+                      <div class="mpl-card__placeholder" role="img" aria-label="Archive Sample Sale - No image available">
+                        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        <span class="mpl-card__placeholder-text">No image available</span>
+                      </div>
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">9 items</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Limited run</p>
+                      <h3 class="mpl-card__title"><a href="#c4" class="mpl-card__primary-link">Archive Sample Sale</a></h3>
+                      <p class="mpl-card__excerpt">One-of-a-kind studio prototypes and end-of-bolt fabric runs.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>View collection</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+              </ul>
+            </div>
+            <div class="mpl-live-region visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          </mpl-listing>
+        </div>
+      </section>
+
+      <!-- INSTANCE 3: BLOG ARTICLES (SLIDER) -->
+      <section id="shopify-section-articles-1" class="shopify-section shopify-section--multipurpose-listing">
+        <div
+          id="mpl-section-articles-1"
+          class="mpl-section"
+          data-section-id="articles-1"
+          style="
+            --mpl-columns-desktop: 3;
+            --mpl-slider-columns-mobile: 1.5;
+            --mpl-grid-columns-mobile: 1;
+            --mpl-spacing: 20px;
+            --mpl-section-bg: #ffffff;
+            --mpl-section-text: #111827;
+            --mpl-card-bg: #f8fafc;
+            --mpl-card-text: #1f2937;
+            --mpl-accent: #6d28d9;
+            --mpl-padding-top: 48px;
+            --mpl-padding-bottom: 48px;
+          "
+        >
+          <mpl-listing class="mpl-container" data-section-id="articles-1" data-enable-slider="true">
+            <div class="mpl-header">
+              <div class="mpl-header__text">
+                <h2 id="mpl-heading-articles-1" class="mpl-heading">From the Journal</h2>
+                <p class="mpl-subheading">Editorial stories with published dates, authors, tags, and excerpts.</p>
+              </div>
+              <div class="mpl-header__actions">
+                <a href="#blog" class="mpl-view-all">
+                  <span>Read all stories</span>
+                  <svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
                 </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--tag">Craftsmanship</span>
+                <div class="mpl-controls" role="group" aria-label="Carousel navigation">
+                  <button type="button" class="mpl-arrow mpl-arrow--prev" data-direction="prev" aria-label="Previous items" aria-controls="mpl-track-articles-1" disabled>
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.5 15l-5-5 5-5"></path></svg>
+                  </button>
+                  <button type="button" class="mpl-arrow mpl-arrow--next" data-direction="next" aria-label="Next items" aria-controls="mpl-track-articles-1">
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 5l5 5-5 5"></path></svg>
+                  </button>
                 </div>
               </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">
-                  <time datetime="2026-11-15">November 15, 2026</time>
-                  <span class="mpl-card__meta-separator">•</span>
-                  <span class="mpl-card__author">Elena Vance</span>
-                </div>
-                <h3 class="mpl-card__title"><a href="#">The Art of Traditional Vegetable Tanning</a></h3>
-                <div class="mpl-card__excerpt">Behind the scenes at Tuscany’s historic tannery district where centuries-old natural methods produce zero-toxic leather.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read Story &rarr;</a>
-                </div>
-              </div>
-            </article>
+            </div>
 
-            <!-- Article 2 -->
-            <article class="mpl-card mpl-card--article" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#fee2e2; color:#b91c1c; font-weight:bold;">Editorial Photo: Capsule Wardrobe</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--tag">Style Guide</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">
-                  <time datetime="2026-11-08">November 8, 2026</time>
-                  <span class="mpl-card__meta-separator">•</span>
-                  <span class="mpl-card__author">Marcus Ray</span>
-                </div>
-                <h3 class="mpl-card__title"><a href="#">Building a 10-Piece Winter Capsule Wardrobe</a></h3>
-                <div class="mpl-card__excerpt">How to mix versatile silhouettes, heavy knits, and weatherproof layers to simplify daily dressing without compromise.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read Story &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Article 3 -->
-            <article class="mpl-card mpl-card--article" role="group" aria-roledescription="slide">
-              <div class="mpl-card__media-wrapper">
-                <a href="#" class="mpl-card__link mpl-card__media-link" tabindex="-1">
-                  <div class="mpl-card__image-placeholder" style="background:#ccfbf1; color:#0f766e; font-weight:bold;">Editorial Photo: Circular Economy</div>
-                </a>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--tag">Sustainability</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">
-                  <time datetime="2026-10-27">October 27, 2026</time>
-                  <span class="mpl-card__meta-separator">•</span>
-                  <span class="mpl-card__author">Claire Chen</span>
-                </div>
-                <h3 class="mpl-card__title"><a href="#">Closing the Loop: Our 2026 Impact Report</a></h3>
-                <div class="mpl-card__excerpt">A transparent look at our supply chain emissions, recycled wool integration, and lifetime repair program milestones.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read Story &rarr;</a>
-                </div>
-              </div>
-            </article>
-          </div>
+            <div class="mpl-track-wrap mpl-track-wrap--slider" role="region" aria-labelledby="mpl-heading-articles-1" aria-roledescription="Carousel">
+              <ul id="mpl-track-articles-1" class="mpl-track" role="list" tabindex="0">
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--article">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Inside our wool mill" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23ede9fe'/%3E%3Crect x='90' y='110' width='300' height='140' rx='12' fill='%236d28d9'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Craftsmanship</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <div class="mpl-card__meta"><time datetime="2026-11-12T09:00:00Z">Nov 12, 2026</time><span class="mpl-card__meta-sep">&middot;</span><span>Aarav Mehta</span></div>
+                      <h3 class="mpl-card__title"><a href="#a1" class="mpl-card__primary-link">Why Traceable Merino Matters for Longevity</a></h3>
+                      <p class="mpl-card__excerpt">A closer look at staple length, ethical shearing standards, and how yarn twist reduces pilling.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Read article</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--article">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Rewaxing field canvas" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23fef9c3'/%3E%3Ccircle cx='180' cy='180' r='70' fill='%23ca8a04'/%3E%3Ccircle cx='300' cy='180' r='70' fill='%23854d0e' opacity='0.8'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Care Guide</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <div class="mpl-card__meta"><time datetime="2026-10-28T09:00:00Z">Oct 28, 2026</time><span class="mpl-card__meta-sep">&middot;</span><span>Mira Patel</span></div>
+                      <h3 class="mpl-card__title"><a href="#a2" class="mpl-card__primary-link">How to Re-Wax Heavy Canvas at Home</a></h3>
+                      <p class="mpl-card__excerpt">Five simple steps to restore water resistance on your weekender tote using beeswax bars.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Read article</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--article">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Packing light for autumn" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23e0e7ff'/%3E%3Crect x='130' y='80' width='220' height='200' rx='20' fill='%234338ca'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Travel</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <div class="mpl-card__meta"><time datetime="2026-10-14T09:00:00Z">Oct 14, 2026</time><span class="mpl-card__meta-sep">&middot;</span><span>Rohan Sen</span></div>
+                      <h3 class="mpl-card__title"><a href="#a3" class="mpl-card__primary-link">Packing a 7-Day Carry-On Capsule</a></h3>
+                      <p class="mpl-card__excerpt">Three base layers, two overshirts, and one weatherproof shell for unpredictable autumn flights.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Read article</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--article">
+                    <div class="mpl-card__media">
+                      <div class="mpl-card__placeholder" role="img" aria-label="Studio Journal Notes - No image available">
+                        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
+                        <span class="mpl-card__placeholder-text">No image available</span>
+                      </div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <div class="mpl-card__meta"><time datetime="2026-09-29T09:00:00Z">Sep 29, 2026</time></div>
+                      <h3 class="mpl-card__title"><a href="#a4" class="mpl-card__primary-link">Studio Journal: Autumn Dye Lot Notes</a></h3>
+                      <p class="mpl-card__excerpt">Behind the scenes of our natural indigo and walnut hull dye tests for winter knits.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Read article</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+              </ul>
+            </div>
+            <div class="mpl-live-region visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          </mpl-listing>
         </div>
-      </div>
-    </div>
-  </div>
+      </section>
 
-  <!-- ==================== 4. PAGES INSTANCE (GRID MODE) ==================== -->
-  <div class="preview-instance" id="instance-pages">
-    <div class="preview-section-title">Type 4: Informational Pages Listing (Grid Mode)</div>
-    <div
-      id="shopify-section-pages-demo"
-      class="mpl-section-wrapper"
-      style="
-        --mpl-columns-desktop: 4;
-        --mpl-columns-mobile: 1;
-        --mpl-spacing: 16px;
-        --mpl-section-bg: #f1f5f9;
-        --mpl-section-text: #111827;
-        --mpl-card-bg: #ffffff;
-        --mpl-card-text: #1f2937;
-        --mpl-accent: #0284c7;
-        --mpl-padding-top: 36px;
-        --mpl-padding-bottom: 36px;
-      "
-    >
-      <div class="mpl-container">
-        <div class="mpl-header">
-          <div class="mpl-header__content">
-            <h2 class="mpl-heading">Company & Resource Guides</h2>
-            <p class="mpl-subheading">Helpful information about our brand, shipping policies, and garment care.</p>
-          </div>
-          <div class="mpl-header__actions">
-            <!-- Grid mode has no slider arrows -->
-          </div>
+      <!-- INSTANCE 4: PAGES (GRID MODE WITH MIXED CUSTOM IMAGES & FALLBACKS) -->
+      <section id="shopify-section-pages-1" class="shopify-section shopify-section--multipurpose-listing">
+        <div
+          id="mpl-section-pages-1"
+          class="mpl-section"
+          data-section-id="pages-1"
+          style="
+            --mpl-columns-desktop: 4;
+            --mpl-slider-columns-mobile: 1.25;
+            --mpl-grid-columns-mobile: 1;
+            --mpl-spacing: 16px;
+            --mpl-section-bg: #f1f5f9;
+            --mpl-section-text: #0f172a;
+            --mpl-card-bg: #ffffff;
+            --mpl-card-text: #1e293b;
+            --mpl-accent: #0369a1;
+            --mpl-padding-top: 48px;
+            --mpl-padding-bottom: 48px;
+          "
+        >
+          <mpl-listing class="mpl-container" data-section-id="pages-1" data-enable-slider="false">
+            <div class="mpl-header">
+              <div class="mpl-header__text">
+                <h2 id="mpl-heading-pages-1" class="mpl-heading">Store Guides &amp; Policies (Grid Mode)</h2>
+                <p class="mpl-subheading">Pages rendered in responsive Grid mode with optional block/metafield images and icon fallbacks.</p>
+              </div>
+            </div>
+
+            <div class="mpl-track-wrap mpl-track-wrap--grid" role="region" aria-labelledby="mpl-heading-pages-1">
+              <ul id="mpl-track-pages-1" class="mpl-track" role="list">
+                <li class="mpl-track__item">
+                  <article class="mpl-card mpl-card--page">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="About Our Studio" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23bae6fd'/%3E%3Crect x='110' y='90' width='260' height='180' rx='18' fill='%230369a1'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Page</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Page</p>
+                      <h3 class="mpl-card__title"><a href="#pg1" class="mpl-card__primary-link">About Our Workshop</a></h3>
+                      <p class="mpl-card__excerpt">How we source responsible materials and collaborate directly with independent family mills.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Learn more</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item">
+                  <article class="mpl-card mpl-card--page">
+                    <div class="mpl-card__media">
+                      <div class="mpl-card__placeholder" role="img" aria-label="Sizing & Fit Guide">
+                        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        <span class="mpl-card__placeholder-text">Page</span>
+                      </div>
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Page</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Page</p>
+                      <h3 class="mpl-card__title"><a href="#pg2" class="mpl-card__primary-link">Sizing &amp; Fit Guide</a></h3>
+                      <p class="mpl-card__excerpt">Exact chest, shoulder, and sleeve measurements across our tailored and relaxed fits.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Learn more</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item">
+                  <article class="mpl-card mpl-card--page">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Garment Care Instructions" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 360'%3E%3Crect width='480' height='360' fill='%23ccfbf1'/%3E%3Ccircle cx='240' cy='180' r='82' fill='%230f766e'/%3E%3C/svg%3E">
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Page</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Page</p>
+                      <h3 class="mpl-card__title"><a href="#pg3" class="mpl-card__primary-link">Garment Care Instructions</a></h3>
+                      <p class="mpl-card__excerpt">Washing temperatures, cedar storage, and leather conditioning tips for long garment life.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Learn more</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item">
+                  <article class="mpl-card mpl-card--page">
+                    <div class="mpl-card__media">
+                      <div class="mpl-card__placeholder" role="img" aria-label="Shipping & 30-Day Returns">
+                        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        <span class="mpl-card__placeholder-text">Page</span>
+                      </div>
+                      <div class="mpl-card__badges"><span class="mpl-badge mpl-badge--neutral">Page</span></div>
+                    </div>
+                    <div class="mpl-card__body">
+                      <p class="mpl-card__meta">Page</p>
+                      <h3 class="mpl-card__title"><a href="#pg4" class="mpl-card__primary-link">Shipping &amp; 30-Day Returns</a></h3>
+                      <p class="mpl-card__excerpt">Same-day dispatch cutoffs, tracked international couriers, and prepaid return labels.</p>
+                      <div class="mpl-card__footer"><span class="mpl-card__cta" aria-hidden="true"><span>Learn more</span><svg class="mpl-icon mpl-icon--arrow-inline" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></span></div>
+                    </div>
+                  </article>
+                </li>
+              </ul>
+            </div>
+            <div class="mpl-live-region visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          </mpl-listing>
         </div>
+      </section>
 
-        <div class="mpl-track-container mpl-track-container--grid" data-mpl-section-id="pages-demo" data-enable-slider="false">
-          <div class="mpl-track" tabindex="0" role="region" aria-label="Pages Grid">
-            <!-- Page 1 -->
-            <article class="mpl-card mpl-card--page" role="group">
-              <div class="mpl-card__media-wrapper">
-                <div class="mpl-card__image-placeholder mpl-card__image-placeholder--page">
-                  <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <path d="M12 16v-4"></path>
-                    <path d="M12 8h.01"></path>
-                  </svg>
-                  <span class="mpl-card__placeholder-label">Brand Story</span>
-                </div>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--info">About Us</span>
+      <!-- INSTANCE 5: SECOND PRODUCTS SLIDER (DARK THEME, MULTI-INSTANCE ISOLATION CHECK) -->
+      <section id="shopify-section-products-2" class="shopify-section shopify-section--multipurpose-listing">
+        <div
+          id="mpl-section-products-2"
+          class="mpl-section"
+          data-section-id="products-2"
+          style="
+            --mpl-columns-desktop: 3;
+            --mpl-slider-columns-mobile: 1.25;
+            --mpl-grid-columns-mobile: 1;
+            --mpl-spacing: 24px;
+            --mpl-section-bg: #0f172a;
+            --mpl-section-text: #f8fafc;
+            --mpl-card-bg: #1e293b;
+            --mpl-card-text: #f1f5f9;
+            --mpl-accent: #38bdf8;
+            --mpl-padding-top: 56px;
+            --mpl-padding-bottom: 56px;
+          "
+        >
+          <mpl-listing class="mpl-container" data-section-id="products-2" data-enable-slider="true">
+            <div class="mpl-header">
+              <div class="mpl-header__text">
+                <h2 id="mpl-heading-products-2" class="mpl-heading">Studio Limited Editions (Second Instance)</h2>
+                <p class="mpl-subheading">Independent section instance with custom dark palette, 3 desktop columns, and isolated controls.</p>
+              </div>
+              <div class="mpl-header__actions">
+                <div class="mpl-controls" role="group" aria-label="Carousel navigation">
+                  <button type="button" class="mpl-arrow mpl-arrow--prev" data-direction="prev" aria-label="Previous items" aria-controls="mpl-track-products-2" disabled>
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.5 15l-5-5 5-5"></path></svg>
+                  </button>
+                  <button type="button" class="mpl-arrow mpl-arrow--next" data-direction="next" aria-label="Next items" aria-controls="mpl-track-products-2">
+                    <svg class="mpl-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7.5 5l5 5-5 5"></path></svg>
+                  </button>
                 </div>
               </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Company</div>
-                <h3 class="mpl-card__title"><a href="#">Our Heritage & Mission</a></h3>
-                <div class="mpl-card__excerpt">Founded in 2018 with a commitment to slow design, ethical production, and timeless everyday essentials.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read More &rarr;</a>
-                </div>
-              </div>
-            </article>
+            </div>
 
-            <!-- Page 2 -->
-            <article class="mpl-card mpl-card--page" role="group">
-              <div class="mpl-card__media-wrapper">
-                <div class="mpl-card__image-placeholder mpl-card__image-placeholder--page">
-                  <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <rect x="1" y="3" width="15" height="13"></rect>
-                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
-                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
-                  </svg>
-                  <span class="mpl-card__placeholder-label">Logistics</span>
-                </div>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--info">Support</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Customer Service</div>
-                <h3 class="mpl-card__title"><a href="#">Worldwide Shipping & Returns</a></h3>
-                <div class="mpl-card__excerpt">Complimentary standard shipping on orders over $150 and hassle-free 30-day global returns.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read More &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Page 3 -->
-            <article class="mpl-card mpl-card--page" role="group">
-              <div class="mpl-card__media-wrapper">
-                <div class="mpl-card__image-placeholder mpl-card__image-placeholder--page">
-                  <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                  <span class="mpl-card__placeholder-label">Garment Care</span>
-                </div>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--info">Care Guide</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Guides</div>
-                <h3 class="mpl-card__title"><a href="#">Knitwear & Leather Care</a></h3>
-                <div class="mpl-card__excerpt">Instructions on de-pilling merino wool, conditioning raw leather, and gentle hand-washing tips.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read More &rarr;</a>
-                </div>
-              </div>
-            </article>
-
-            <!-- Page 4 -->
-            <article class="mpl-card mpl-card--page" role="group">
-              <div class="mpl-card__media-wrapper">
-                <div class="mpl-card__image-placeholder mpl-card__image-placeholder--page">
-                  <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                    <polyline points="22,6 12,13 2,6"></polyline>
-                  </svg>
-                  <span class="mpl-card__placeholder-label">Contact</span>
-                </div>
-                <div class="mpl-card__badges">
-                  <span class="mpl-badge mpl-badge--info">Inquiries</span>
-                </div>
-              </div>
-              <div class="mpl-card__content">
-                <div class="mpl-card__meta">Reach Out</div>
-                <h3 class="mpl-card__title"><a href="#">Contact Concierge</a></h3>
-                <div class="mpl-card__excerpt">Our customer care team is available Monday through Friday to assist with styling and sizing inquiries.</div>
-                <div class="mpl-card__action">
-                  <a href="#" class="mpl-card__text-link">Read More &rarr;</a>
-                </div>
-              </div>
-            </article>
-          </div>
+            <div class="mpl-track-wrap mpl-track-wrap--slider" role="region" aria-labelledby="mpl-heading-products-2" aria-roledescription="Carousel">
+              <ul id="mpl-track-products-2" class="mpl-track" role="list" tabindex="0">
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Brass Desk Lamp" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23334155'/%3E%3Cpath d='M130 200a70 70 0 01140 0z' fill='%23f59e0b'/%3E%3Crect x='192' y='200' width='16' height='100' fill='%23fbbf24'/%3E%3Crect x='145' y='300' width='110' height='16' rx='8' fill='%23f59e0b'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <h3 class="mpl-card__title"><a href="#d1" class="mpl-card__primary-link">Spun Brass Desk Lamp</a></h3>
+                      <div class="mpl-card__price-row"><span class="mpl-card__price">$210.00</span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Cast Iron Kettle" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%231e293b'/%3E%3Ccircle cx='200' cy='220' r='80' fill='%2364748b'/%3E%3Cpath d='M135 190a65 65 0 01130 0' fill='none' stroke='%23cbd5e1' stroke-width='12'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <h3 class="mpl-card__title"><a href="#d2" class="mpl-card__primary-link">Nambu Cast Iron Kettle</a></h3>
+                      <div class="mpl-card__price-row"><span class="mpl-card__price">$165.00</span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Walnut Serving Tray" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23475569'/%3E%3Crect x='80' y='150' width='240' height='110' rx='18' fill='%2392400e'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <h3 class="mpl-card__title"><a href="#d3" class="mpl-card__primary-link">Carved Black Walnut Tray</a></h3>
+                      <div class="mpl-card__price-row"><span class="mpl-card__price">$95.00</span></div>
+                    </div>
+                  </article>
+                </li>
+                <li class="mpl-track__item" aria-roledescription="slide">
+                  <article class="mpl-card mpl-card--product">
+                    <div class="mpl-card__media">
+                      <img class="mpl-card__image" loading="lazy" alt="Hand-Blown Carafe" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%230f172a'/%3E%3Cpath d='M170 100h60l25 180H145z' fill='%2338bdf8' opacity='0.75'/%3E%3C/svg%3E">
+                    </div>
+                    <div class="mpl-card__body">
+                      <h3 class="mpl-card__title"><a href="#d4" class="mpl-card__primary-link">Borosilicate Glass Carafe</a></h3>
+                      <div class="mpl-card__price-row"><span class="mpl-card__price">$58.00</span></div>
+                    </div>
+                  </article>
+                </li>
+              </ul>
+            </div>
+            <div class="mpl-live-region visually-hidden" aria-live="polite" aria-atomic="true"></div>
+          </mpl-listing>
         </div>
-      </div>
-    </div>
-  </div>
+      </section>
+    </main>
 
-  <script src="../assets/multipurpose-listing.js"></script>
-  <script>
-    function filterType(type) {
-      document.querySelectorAll('.preview-tab-btn').forEach(btn => btn.classList.remove('active'));
-      event.target.classList.add('active');
+    <script>
+      (function () {
+        const stage = document.getElementById('preview-stage');
+        const status = document.getElementById('overflow-status');
+        const buttons = document.querySelectorAll('.preview-btn[data-width]');
 
-      const instances = {
-        products: document.getElementById('instance-products'),
-        collections: document.getElementById('instance-collections'),
-        articles: document.getElementById('instance-articles'),
-        pages: document.getElementById('instance-pages')
-      };
-
-      Object.entries(instances).forEach(([key, el]) => {
-        if (type === 'all' || type === key) {
-          el.style.display = 'block';
-        } else {
-          el.style.display = 'none';
+        function checkOverflow() {
+          const overflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+          status.textContent = overflowPx === 0
+            ? 'Overflow check: OK (0px)'
+            : 'Overflow detected: ' + overflowPx + 'px';
+          status.style.background = overflowPx === 0 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(239, 68, 68, 0.25)';
+          status.style.color = overflowPx === 0 ? '#6ee7b7' : '#fca5a5';
         }
-      });
-    }
-  </script>
-</body>
+
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+            btn.setAttribute('aria-pressed', 'true');
+            stage.style.maxWidth = btn.dataset.width;
+            setTimeout(() => {
+              window.dispatchEvent(new Event('resize'));
+              checkOverflow();
+            }, 280);
+          });
+        });
+
+        window.addEventListener('resize', checkOverflow);
+        window.addEventListener('load', checkOverflow);
+      })();
+    </script>
+  </body>
 </html>

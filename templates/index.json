@@ -4,10 +4,11 @@
       "type": "multipurpose-listing",
       "settings": {
         "content_type": "products",
-        "heading": "Trending Products",
-        "subheading": "Top picks and best-sellers from our catalog.",
+        "heading": "Featured Products",
+        "subheading": "Discover our latest releases and customer favorites.",
+        "show_vendor": true,
         "show_view_all": true,
-        "cta_text": "Shop All Products",
+        "cta_text": "Shop all products",
         "enable_slider": true,
         "show_navigation_arrows": true,
         "items_to_show": 8,
@@ -15,18 +16,22 @@
         "columns_mobile": "1.25",
         "card_spacing": 16,
         "background_color": "#ffffff",
-        "card_background": "#f9fafb",
-        "accent_color": "#2563eb"
+        "text_color": "#111827",
+        "card_background": "#f8fafc",
+        "card_text_color": "#1f2937",
+        "accent_color": "#1d4ed8",
+        "padding_top": 56,
+        "padding_bottom": 48
       }
     },
     "featured_collections": {
       "type": "multipurpose-listing",
       "settings": {
         "content_type": "collections",
-        "heading": "Curated Collections",
-        "subheading": "Explore categories tailored for your seasonal style.",
+        "heading": "Shop by Collection",
+        "subheading": "Curated categories crafted for everyday durability.",
         "show_view_all": true,
-        "cta_text": "Explore Collections",
+        "cta_text": "Explore collections",
         "enable_slider": true,
         "show_navigation_arrows": true,
         "items_to_show": 6,
@@ -34,18 +39,22 @@
         "columns_mobile": "1.25",
         "card_spacing": 20,
         "background_color": "#f8fafc",
+        "text_color": "#111827",
         "card_background": "#ffffff",
-        "accent_color": "#059669"
+        "card_text_color": "#1f2937",
+        "accent_color": "#047857",
+        "padding_top": 48,
+        "padding_bottom": 48
       }
     },
     "featured_articles": {
       "type": "multipurpose-listing",
       "settings": {
         "content_type": "articles",
-        "heading": "Latest from the Journal",
-        "subheading": "In-depth styling guides, designer interviews, and craftsmanship.",
+        "heading": "From the Journal",
+        "subheading": "Material guides, care tips, and behind-the-scenes stories.",
         "show_view_all": true,
-        "cta_text": "Read the Blog",
+        "cta_text": "Read all stories",
         "enable_slider": true,
         "show_navigation_arrows": true,
         "items_to_show": 6,
@@ -53,16 +62,56 @@
         "columns_mobile": "1.25",
         "card_spacing": 20,
         "background_color": "#ffffff",
-        "card_background": "#f9fafb",
-        "accent_color": "#7c3aed"
+        "text_color": "#111827",
+        "card_background": "#f8fafc",
+        "card_text_color": "#1f2937",
+        "accent_color": "#6d28d9",
+        "padding_top": 48,
+        "padding_bottom": 48
       }
     },
     "featured_pages": {
       "type": "multipurpose-listing",
+      "blocks": {
+        "page_about": {
+          "type": "page_item",
+          "settings": {
+            "page": "about-us",
+            "excerpt": "How we source responsible materials and work directly with small workshops."
+          }
+        },
+        "page_sizing": {
+          "type": "page_item",
+          "settings": {
+            "page": "sizing-guide",
+            "excerpt": "Detailed measurements and fit notes across every garment silhouette."
+          }
+        },
+        "page_care": {
+          "type": "page_item",
+          "settings": {
+            "page": "care-instructions",
+            "excerpt": "Keep merino wool, canvas, and vegetable-tanned leather looking sharp for years."
+          }
+        },
+        "page_shipping": {
+          "type": "page_item",
+          "settings": {
+            "page": "shipping-returns",
+            "excerpt": "Dispatch timelines, international duties, and 30-day hassle-free returns."
+          }
+        }
+      },
+      "block_order": [
+        "page_about",
+        "page_sizing",
+        "page_care",
+        "page_shipping"
+      ],
       "settings": {
         "content_type": "pages",
-        "heading": "Company & Guides",
-        "subheading": "Important resources, sustainability initiatives, and size guides.",
+        "heading": "Store Guides & Policies",
+        "subheading": "Everything you need to know before placing an order.",
         "show_view_all": false,
         "enable_slider": false,
         "show_navigation_arrows": false,
@@ -71,8 +120,12 @@
         "columns_mobile": "1",
         "card_spacing": 16,
         "background_color": "#f1f5f9",
+        "text_color": "#0f172a",
         "card_background": "#ffffff",
-        "accent_color": "#0284c7"
+        "card_text_color": "#1e293b",
+        "accent_color": "#0369a1",
+        "padding_top": 48,
+        "padding_bottom": 56
       }
     }
   },

@@ -1,9 +1,34 @@
 {
   "general": {
-    "view_all": "View all",
-    "sold_out": "Sold out",
-    "on_sale": "Sale",
-    "regular_price": "Regular price",
-    "sale_price": "Sale price"
+    "accessibility": {
+      "skip_to_content": "Skip to content",
+      "carousel": "Carousel",
+      "previous_items": "Previous items",
+      "next_items": "Next items",
+      "slider_controls": "Carousel navigation",
+      "slider_instructions": "Use arrow keys to scroll items horizontally",
+      "at_start": "Showing beginning of list",
+      "at_end": "Showing end of list",
+      "scrolled": "Scrolled items"
+    },
+    "listing": {
+      "view_all": "View all",
+      "sold_out": "Sold out",
+      "on_sale": "Sale",
+      "regular_price": "Regular price",
+      "sale_price": "Sale price",
+      "from_price_html": "From {{ price }}",
+      "view_collection": "View collection",
+      "read_article": "Read article",
+      "learn_more": "Learn more",
+      "material_label": "Material",
+      "page_badge": "Page",
+      "no_image": "No image available",
+      "items_count": {
+        "one": "{{ count }} item",
+        "other": "{{ count }} items"
+      },
+      "empty_onboarding": "Select a resource in the Theme Editor to populate this section."
+    }
   }
 }

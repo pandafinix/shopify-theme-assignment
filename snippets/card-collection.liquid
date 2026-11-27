@@ -1,70 +1,78 @@
 {%- comment -%}
-  Renders a collection card for the multipurpose listing section
+  Collection Card Snippet
   Parameters:
-    - collection: {Object} Collection Liquid object
+    - collection: {Object} Shopify Collection drop
+    - card_sizes: {String} Responsive sizes attribute value
 {%- endcomment -%}
 
-<article class="mpl-card mpl-card--collection" role="group" aria-roledescription="slide">
-  <div class="mpl-card__media-wrapper">
-    <a href="{{ collection.url }}" class="mpl-card__link mpl-card__media-link" aria-label="{{ collection.title | escape }}" tabindex="-1">
-      {%- liquid
-        assign collection_image = collection.featured_image | default: collection.image
-        if collection_image == blank and collection.products.first != blank
-          assign collection_image = collection.products.first.featured_media.preview_image
-        endif
-      -%}
+{%- if collection != blank and collection.url != blank -%}
+  {%- liquid
+    assign collection_image = collection.featured_image | default: collection.image
+    if collection_image == blank and collection.products.first != blank
+      assign collection_image = collection.products.first.featured_media.preview_image
+    endif
+    assign tagline_meta = collection.metafields.custom.tagline
+    assign tagline_text = tagline_meta.value | default: tagline_meta
+    assign img_sizes = card_sizes | default: '(min-width: 1100px) 25vw, (min-width: 640px) 50vw, 82vw'
+  -%}
 
+  <article class="mpl-card mpl-card--collection">
+    <div class="mpl-card__media">
       {%- if collection_image != blank -%}
-        {{ collection_image | image_url: width: 600 | image_tag:
-          loading: 'lazy',
-          decoding: 'async',
-          widths: '240, 360, 480, 600',
-          sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
-          alt: collection_image.alt | default: collection.title | escape,
-          class: 'mpl-card__image'
+        {%- assign collection_alt = collection_image.alt | default: collection.title | escape -%}
+        {{
+          collection_image
+          | image_url: width: 800
+          | image_tag:
+            loading: 'lazy',
+            decoding: 'async',
+            widths: '240, 360, 480, 600, 800',
+            sizes: img_sizes,
+            alt: collection_alt,
+            class: 'mpl-card__image'
         }}
       {%- else -%}
-        <div class="mpl-card__image-placeholder mpl-card__image-placeholder--collection" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+        <div class="mpl-card__placeholder" role="img" aria-label="{{ collection.title | escape }} - {{ 'general.listing.no_image' | t }}">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
           </svg>
-          <span class="mpl-card__placeholder-label">No image available</span>
+          <span class="mpl-card__placeholder-text">{{ 'general.listing.no_image' | t }}</span>
         </div>
       {%- endif -%}
-    </a>
 
-    {%- if collection.all_products_count > 0 -%}
-      <div class="mpl-card__badges">
-        <span class="mpl-badge mpl-badge--count">{{ collection.all_products_count }} {{ collection.all_products_count | pluralize: 'item', 'items' }}</span>
-      </div>
-    {%- endif -%}
-  </div>
-
-  <div class="mpl-card__content">
-    {%- if collection.metafields.custom.tagline != blank -%}
-      <div class="mpl-card__meta">{{ collection.metafields.custom.tagline.value | default: collection.metafields.custom.tagline }}</div>
-    {%- endif -%}
-
-    <h3 class="mpl-card__title">
-      <a href="{{ collection.url }}" class="mpl-card__link">
-        {{ collection.title | escape }}
-      </a>
-    </h3>
-
-    {%- if collection.description != blank -%}
-      <div class="mpl-card__excerpt">
-        {{ collection.description | strip_html | truncatewords: 18 }}
-      </div>
-    {%- endif -%}
-
-    <div class="mpl-card__action">
-      <a href="{{ collection.url }}" class="mpl-card__text-link">
-        View Collection
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-          <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-        </svg>
-      </a>
+      {%- if collection.all_products_count > 0 -%}
+        <div class="mpl-card__badges">
+          <span class="mpl-badge mpl-badge--neutral">
+            {{ 'general.listing.items_count' | t: count: collection.all_products_count }}
+          </span>
+        </div>
+      {%- endif -%}
     </div>
-  </div>
-</article>
+
+    <div class="mpl-card__body">
+      {%- if tagline_text != blank -%}
+        <p class="mpl-card__meta">{{ tagline_text | escape }}</p>
+      {%- endif -%}
+
+      <h3 class="mpl-card__title">
+        <a href="{{ collection.url }}" class="mpl-card__primary-link">
+          {{ collection.title | escape }}
+        </a>
+      </h3>
+
+      {%- if collection.description != blank -%}
+        <p class="mpl-card__excerpt">
+          {{ collection.description | strip_html | truncatewords: 18 }}
+        </p>
+      {%- endif -%}
+
+      <div class="mpl-card__footer">
+        <span class="mpl-card__cta" aria-hidden="true">
+          <span>{{ 'general.listing.view_collection' | t }}</span>
+          {% render 'icon-arrow', direction: 'inline' %}
+        </span>
+      </div>
+    </div>
+  </article>
+{%- endif -%}
