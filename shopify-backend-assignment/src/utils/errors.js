@@ -20,6 +20,12 @@ class UnauthorizedError extends AppError {
   }
 }
 
+class ForbiddenError extends AppError {
+  constructor(message = 'Forbidden: tenant access denied') {
+    super(message, 403, 'FORBIDDEN');
+  }
+}
+
 class NotFoundError extends AppError {
   constructor(message = 'Resource not found') {
     super(message, 404, 'NOT_FOUND');
@@ -54,6 +60,7 @@ module.exports = {
   AppError,
   ValidationError,
   UnauthorizedError,
+  ForbiddenError,
   NotFoundError,
   UnprocessableEntityError,
   RateLimitError,

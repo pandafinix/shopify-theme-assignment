@@ -160,3 +160,114 @@ Import `postman/shopify-backend-assignment.postman_collection.json`. Update the 
 - **Live Shopify Sandbox Execution:** Because this workspace does not have live store credentials in `.env` (and outbound internet access excludes `*.myshopify.com`), automated tests verify HTTP routing, raw-body HMAC verification, SQLite persistence, retry/backoff, and GraphQL query/mutation contracts against mocked `fetchFn` / `shopifyClient` adapters; live end-to-end GraphQL calls should be smoke-tested against your Shopify dev store once `.env` is populated.
 - **`node:sqlite` Stability Flag:** Node.js 22.22 emits an `ExperimentalWarning` once on startup for `node:sqlite`; this does not affect functionality and requires zero native C++ compilation.
 - **Single-Variant Convenience on `POST /api/products`:** Creating a multi-option matrix (`productOptions` + `productVariantsBulkCreate`) is omitted in favor of configuring the default variant created by `productCreate`, which keeps the core CRUD contract focused.
+
+---
+
+## 8. Part 3 — Centralized Master Logs MVP
+
+### Endpoints & UI
+| Method & Path | Auth | Purpose |
+| --- | --- | --- |
+| `GET /dashboard` | Public HTML shell (queries require API key header) | Centralized Master Logs dashboard with IST (`Asia/Kolkata`) display, filters, detail drawer, and CSV export |
+| `POST /api/stores/connect` | `X-Master-Admin-Key` | Connect a Shopify store, encrypt its webhook secret/token at rest, and issue a per-store `X-Store-Key` |
+| `POST /api/stores/:id/disconnect` | `X-Master-Admin-Key` | Disconnect a store (blocks further webhooks and revokes its `X-Store-Key`) |
+| `GET /api/stores` | `X-Store-Key` or `X-Master-Admin-Key` | List accessible connected stores (returns metadata only, never secrets/hashes) |
+| `POST /api/webhooks/shopify` | Per-store raw-body HMAC (`X-Shopify-Hmac-Sha256`) | Multi-store Shopify webhook ingestion (`products/*`, `collections/*`, `discounts/*`, `themes/*`) |
+| `POST /api/webhooks/deployments` | CI/CD HMAC (`X-Hub-Signature-256`) | Theme / code deployment ingestion (`git_ci_cd`) with verified commit author attribution |
+| `GET /api/activities` | `X-Store-Key` or `X-Master-Admin-Key` | Filterable, paginated activity feed (`storeId`, `category`, `action`, `actorType`, `search`, `from`, `to`, `limit`, `offset`) |
+| `GET /api/activities/summary` | `X-Store-Key` or `X-Master-Admin-Key` | Aggregate counts (total events, active stores, unknown actor events, out-of-order events, dead-letter deliveries) |
+| `GET /api/activities/:id` | `X-Store-Key` or `X-Master-Admin-Key` | Full activity detail including before/after diff and attribution metadata |
+| `GET /api/activities/export` | `X-Store-Key` or `X-Master-Admin-Key` | Formula-safe CSV export with IST timestamps |
+
+### Secret Encryption at Rest (`AES-256-GCM`)
+Plaintext webhook secrets and Admin tokens are **never** persisted to SQLite (`stores` table):
+- **Algorithm:** Authenticated **AES-256-GCM** (`src/utils/crypto.js`), encoded as `aes-256-gcm:v1:<12-byte-iv-hex>:<16-byte-auth-tag-hex>:<ciphertext-hex>`.
+- **Key Management:** Derived from the `MASTER_ENCRYPTION_KEY` environment variable (64 hex characters / 32 bytes; in non-production environments without a key set, a deterministic process-local SHA-256 fallback is used solely for local tests; `NODE_ENV=production` fails loudly with HTTP `503` if `MASTER_ENCRYPTION_KEY` is missing).
+- **API Key Storage:** Generated `X-Store-Key` credentials (`mpsk_...`) are shown once at `POST /api/stores/connect` and stored only as a SHA-256 digest (`api_key_hash`).
+
+### Tenant Authorization & Production RBAC Design
+- **Current MVP Enforcement (`src/middleware/tenantAuth.js`):**
+  - All store and activity read endpoints require either `X-Store-Key` (tenant-scoped) or `X-Master-Admin-Key` (cross-store admin); unauthenticated calls return `401 Unauthorized`.
+  - Requests using `X-Store-Key` are strictly bound to `req.auth.storeId`. Supplying `?storeId=<other-store>` or requesting `/api/activities/:id` belonging to another store returns `403 Forbidden`.
+  - Disconnecting a store via `POST /api/stores/:id/disconnect` immediately blocks webhook ingestion (`404`) and invalidates its `X-Store-Key` (`401`).
+- **Production RBAC & Session Auth Design:**
+  - Replace static headers on `/dashboard` with **Shopify App Bridge Session Tokens** (embedded admin) and **OIDC / SSO + short-lived HttpOnly JWT cookies** for agency operators.
+  - Introduce a `users` + `store_memberships(user_id, store_id, role)` RBAC model with roles `master_admin` (all stores + onboarding), `agency_auditor` (read-only cross-store), `store_owner` (single-store read + disconnect), and `store_viewer` (single-store read-only, no CSV export).
+  - Store `MASTER_ENCRYPTION_KEY` in AWS KMS / GCP KMS with envelope-encrypted data keys (`DEK` rotated per quarter) instead of a static env var.
+
+### Click-by-Click Live Dev-Store Demo Script (Screen Recording)
+1. **Start the server & tunnel:**
+   - Populate `.env` with `SHOPIFY_SHOP_DOMAIN`, `SHOPIFY_ADMIN_ACCESS_TOKEN`, `SHOPIFY_WEBHOOK_SECRET`, `MASTER_ENCRYPTION_KEY` (`openssl rand -hex 32`), and `MASTER_ADMIN_KEY`.
+   - Run `npm start` in `shopify-backend-assignment/` (port `4000`) and expose it over HTTPS via Cloudflare Tunnel or ngrok (`https://<tunnel-host>`).
+2. **Connect your dev store to Master Logs:**
+   - Run `POST /api/stores/connect` with `X-Master-Admin-Key` and your dev store's domain + webhook signing secret. Copy the returned `storeApiKey` (`X-Store-Key`).
+3. **Register webhooks on your Shopify dev store:**
+   - In Shopify Admin -> **Settings -> Notifications -> Webhooks -> Create webhook** (or via Shopify App TOML / Admin GraphQL `webhookSubscriptionCreate`):
+     - Event: **Product update** (`products/update`) -> URL: `https://<tunnel-host>/api/webhooks/shopify` -> Format: `JSON` -> API version: `2026-10`.
+     - Optional: repeat for **Collection creation** (`collections/create`) and **Theme update** (`themes/update`).
+4. **Open `/dashboard`:**
+   - Visit `http://localhost:4000/dashboard`, select **Master Admin Key** (or **Tenant Store Key**), paste your key, click **Load Dashboard**, and toggle **Auto-Refresh: On (5s)**.
+5. **Trigger a live change in Shopify Admin:**
+   - Open **Products** in your Shopify Dev Store Admin, edit a product's **Title** and **Price**, and click **Save**.
+   - Within ~1–5 seconds, the new `products / updated` row appears in `/dashboard` with:
+     - **IST timestamp** (`YYYY-MM-DD HH:mm:ss IST`) alongside UTC and ingestion delay (`ms`).
+     - Explicit **`Unknown / not supplied by event source`** amber badge (demonstrating honest Shopify webhook attribution limits).
+     - Click the row to show the **Activity Detail** drawer (on the 2nd update to that product, show the exact **Before vs After** field diff table!).
+
+### Redacted Sample Payloads (Per Event Type)
+
+#### 1. `products/update` (Shopify Webhook)
+```json
+{
+  "id": 8001001,
+  "admin_graphql_api_id": "gid://shopify/Product/8001001",
+  "title": "Merino Wool Sweater",
+  "handle": "merino-wool-sweater",
+  "status": "active",
+  "vendor": "Northwind Apparel",
+  "product_type": "Knitwear",
+  "variants": [
+    { "id": 9001001, "title": "Medium / Navy", "price": "119.00" }
+  ],
+  "updated_at": "2026-11-27T10:15:00Z"
+}
+```
+
+#### 2. `collections/create` (Shopify Webhook)
+```json
+{
+  "id": 4401001,
+  "admin_graphql_api_id": "gid://shopify/Collection/4401001",
+  "title": "Winter Essentials",
+  "handle": "winter-essentials",
+  "sort_order": "best-selling",
+  "updated_at": "2026-11-27T11:00:00Z"
+}
+```
+
+#### 3. `discounts/create` (Shopify Webhook)
+```json
+{
+  "admin_graphql_api_id": "gid://shopify/DiscountCodeNode/777001",
+  "title": "WINTER20",
+  "status": "ACTIVE",
+  "created_at": "2026-11-27T11:10:00Z"
+}
+```
+
+#### 4. `POST /api/webhooks/deployments` (CI/CD Theme Deployment)
+```json
+{
+  "shopDomain": "northwind-dev.myshopify.com",
+  "repository": "pandafinix/shopify-theme-assignment",
+  "branch": "main",
+  "commitSha": "abcdef1234567890",
+  "commitMessage": "Update multipurpose listing card spacing",
+  "targetThemeId": "123456789",
+  "author": "pandafinix",
+  "deployedAt": "2026-11-27T11:30:00Z"
+}
+```
+
+> **Note:** Full Part 3 architecture diagram, walkthrough Q&A defense notes (Section 3.11), and Shopify platform limitation summary will be finalized in the post-live-testing polish milestone.
+

@@ -7,6 +7,7 @@ function normalizeShopDomain(domain) {
   if (!domain) return '';
   return String(domain)
     .trim()
+    .toLowerCase()
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
 }
@@ -35,6 +36,24 @@ function loadConfig(overrides = {}) {
       ? overrides.webhookDbPath
       : process.env.WEBHOOK_DB_PATH || path.resolve(__dirname, '../../data/backend.sqlite');
 
+  const masterEncryptionKey = (
+    overrides.masterEncryptionKey !== undefined
+      ? overrides.masterEncryptionKey
+      : process.env.MASTER_ENCRYPTION_KEY || ''
+  ).trim();
+
+  const masterAdminKey = (
+    overrides.masterAdminKey !== undefined
+      ? overrides.masterAdminKey
+      : process.env.MASTER_ADMIN_KEY || ''
+  ).trim();
+
+  const deploymentWebhookSecret = (
+    overrides.deploymentWebhookSecret !== undefined
+      ? overrides.deploymentWebhookSecret
+      : process.env.DEPLOYMENT_WEBHOOK_SECRET || ''
+  ).trim();
+
   return {
     port: Number(overrides.port ?? process.env.PORT) || 4000,
     nodeEnv: overrides.nodeEnv || process.env.NODE_ENV || 'development',
@@ -44,6 +63,9 @@ function loadConfig(overrides = {}) {
     webhookSecret,
     apiVersion,
     webhookDbPath,
+    masterEncryptionKey,
+    masterAdminKey,
+    deploymentWebhookSecret,
     requiredScopes: [
       'read_products',
       'write_products',
