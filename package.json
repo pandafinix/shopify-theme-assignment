@@ -1,0 +1,13 @@
+{
+  "name": "shopify-theme-assignment",
+  "version": "1.0.0",
+  "description": "Shopify Reusable Multipurpose Listing Theme Section (Part 1)",
+  "main": "preview/preview-server.js",
+  "scripts": {
+    "start": "node preview/preview-server.js",
+    "test": "node test/validate-liquid.js"
+  },
+  "keywords": ["shopify", "liquid", "theme-section", "responsive-slider"],
+  "author": "pandafinix",
+  "license": "MIT"
+}
