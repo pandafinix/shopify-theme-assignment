@@ -1,0 +1,168 @@
+{
+  "info": {
+    "_postman_id": "c1f7a4d9-81a2-4c28-98e3-shopify-mgmt-api",
+    "name": "Shopify Product Management API (Part 2)",
+    "description": "Postman Collection for testing Part 2 endpoints including Products GraphQL queries/mutations, inventory updates, and authenticated webhooks with duplicate prevention.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "gid://shopify/Product/8001001",
+      "type": "string"
+    },
+    {
+      "key": "webhookSecret",
+      "value": "test_webhook_secret_key_12345",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "API Root & Index",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products Management",
+      "item": [
+        {
+          "name": "List Products (Cursor Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?first=10&status=ACTIVE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                { "key": "first", "value": "10" },
+                { "key": "status", "value": "ACTIVE" },
+                { "key": "after", "value": "eyJsYXN0X2lkIjo4MDAxfQ==", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Product By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/8001001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "8001001"]
+            }
+          }
+        },
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Heritage Canvas Rucksack\",\n  \"description\": \"Waxed 18oz canvas travel rucksack with solid brass buckles.\",\n  \"vendor\": \"Atelier Craft\",\n  \"productType\": \"Bags\",\n  \"status\": \"ACTIVE\",\n  \"tags\": [\"travel\", \"canvas\", \"backpack\"],\n  \"initialInventory\": {\n    \"quantity\": 25\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            }
+          }
+        },
+        {
+          "name": "Update Product (Fields, Variant Price & Inventory)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Heritage Waxed Canvas Rucksack (Updated)\",\n  \"status\": \"ACTIVE\",\n  \"variants\": [\n    {\n      \"id\": \"gid://shopify/ProductVariant/9001001\",\n      \"price\": \"195.00\",\n      \"compareAtPrice\": \"220.00\"\n    }\n  ],\n  \"inventory\": {\n    \"inventoryItemId\": \"gid://shopify/InventoryItem/7001001\",\n    \"quantity\": 45,\n    \"reason\": \"correction\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/8001001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "8001001"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks & Audit",
+      "item": [
+        {
+          "name": "Product Update Webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Shopify-Topic", "value": "products/update" },
+              { "key": "X-Shopify-Shop-Domain", "value": "test-store.myshopify.com" },
+              { "key": "X-Shopify-Webhook-Id", "value": "whk_unique_uuid_1001" },
+              { "key": "X-Shopify-Hmac-Sha256", "value": "calculated_hmac_here" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 8001001,\n  \"title\": \"Heritage Waxed Canvas Rucksack\",\n  \"vendor\": \"Atelier Craft\",\n  \"status\": \"active\",\n  \"variants\": [\n    {\n      \"id\": 9001001,\n      \"price\": \"195.00\",\n      \"inventory_quantity\": 45\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/webhooks/products-update",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "webhooks", "products-update"]
+            }
+          }
+        },
+        {
+          "name": "List Recorded Webhook Events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/webhooks/events?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "webhooks", "events"],
+              "query": [
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
