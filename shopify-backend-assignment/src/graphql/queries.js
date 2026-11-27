@@ -1,6 +1,5 @@
 /**
- * GraphQL Queries for Shopify Admin API
- * API Version: 2025-01 / 2024-10
+ * Shopify Admin GraphQL Queries (API Version: 2026-10)
  */
 
 const GET_PRODUCTS_QUERY = `#graphql
@@ -17,14 +16,17 @@ const GET_PRODUCTS_QUERY = `#graphql
         node {
           id
           title
+          handle
           description
+          descriptionHtml
           status
           vendor
           productType
           tags
+          totalInventory
           createdAt
           updatedAt
-          variants(first: 20) {
+          variants(first: 25) {
             edges {
               node {
                 id
@@ -51,15 +53,17 @@ const GET_PRODUCT_BY_ID_QUERY = `#graphql
     product(id: $id) {
       id
       title
+      handle
       description
       descriptionHtml
       status
       vendor
       productType
       tags
+      totalInventory
       createdAt
       updatedAt
-      variants(first: 20) {
+      variants(first: 25) {
         edges {
           node {
             id
@@ -71,6 +75,19 @@ const GET_PRODUCT_BY_ID_QUERY = `#graphql
             inventoryItem {
               id
               tracked
+              inventoryLevels(first: 10) {
+                nodes {
+                  id
+                  location {
+                    id
+                    name
+                  }
+                  quantities(names: ["available"]) {
+                    name
+                    quantity
+                  }
+                }
+              }
             }
           }
         }

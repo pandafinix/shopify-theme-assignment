@@ -1,63 +1,59 @@
-/**
- * Redacting logger to avoid exposing secrets, access tokens, or sensitive data.
- */
+const SENSITIVE_KEY_PATTERN = /(token|secret|password|authorization|hmac|signature|key|email|phone|address)/i;
 
-function redactSensitiveData(data) {
-  if (typeof data !== 'object' || data === null) {
-    if (typeof data === 'string') {
-      return data.replace(/shpat_[a-zA-Z0-9_-]+/g, 'shpat_***REDACTED***')
-                 .replace(/shpss_[a-zA-Z0-9_-]+/g, 'shpss_***REDACTED***');
-    }
-    return data;
+function sanitizeValue(value, key = '', seen = new WeakSet()) {
+  if (key && SENSITIVE_KEY_PATTERN.test(key)) {
+    return '[REDACTED]';
+  }
+  if (value === null || value === undefined) {
+    return value;
+  }
+  if (typeof value !== 'object') {
+    return value;
+  }
+  if (seen.has(value)) {
+    return '[Circular]';
+  }
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeValue(item, '', seen));
   }
 
-  const sanitized = Array.isArray(data) ? [] : {};
-  for (const [key, value] of Object.entries(data)) {
-    const lowerKey = key.toLowerCase();
-    if (
-      lowerKey.includes('token') ||
-      lowerKey.includes('secret') ||
-      lowerKey.includes('password') ||
-      lowerKey.includes('authorization')
-    ) {
-      sanitized[key] = '***REDACTED***';
-    } else if (typeof value === 'object' && value !== null) {
-      sanitized[key] = redactSensitiveData(value);
-    } else if (typeof value === 'string') {
-      sanitized[key] = value.replace(/shpat_[a-zA-Z0-9_-]+/g, 'shpat_***REDACTED***')
-                            .replace(/shpss_[a-zA-Z0-9_-]+/g, 'shpss_***REDACTED***');
-    } else {
-      sanitized[key] = value;
-    }
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = sanitizeValue(v, k, seen);
   }
-  return sanitized;
+  return out;
 }
 
-const logger = {
-  info: (msg, meta) => {
-    const timestamp = new Date().toISOString();
-    if (meta) {
-      console.log(`[${timestamp}] [INFO] ${msg}`, JSON.stringify(redactSensitiveData(meta)));
-    } else {
-      console.log(`[${timestamp}] [INFO] ${msg}`);
-    }
-  },
-  warn: (msg, meta) => {
-    const timestamp = new Date().toISOString();
-    if (meta) {
-      console.warn(`[${timestamp}] [WARN] ${msg}`, JSON.stringify(redactSensitiveData(meta)));
-    } else {
-      console.warn(`[${timestamp}] [WARN] ${msg}`);
-    }
-  },
-  error: (msg, meta) => {
-    const timestamp = new Date().toISOString();
-    if (meta) {
-      console.error(`[${timestamp}] [ERROR] ${msg}`, meta instanceof Error ? meta.stack : JSON.stringify(redactSensitiveData(meta)));
-    } else {
-      console.error(`[${timestamp}] [ERROR] ${msg}`);
-    }
-  }
-};
+function createLogger(level = process.env.LOG_LEVEL || 'info') {
+  const levels = { error: 0, warn: 1, info: 2, debug: 3 };
+  const threshold = levels[level] ?? levels.info;
 
-module.exports = logger;
+  const write = (lvl, message, meta) => {
+    if ((levels[lvl] ?? 2) > threshold) return;
+    const entry = {
+      ts: new Date().toISOString(),
+      level: lvl,
+      message
+    };
+    if (meta !== undefined) {
+      entry.meta = sanitizeValue(meta);
+    }
+    const stream = lvl === 'error' ? process.stderr : process.stdout;
+    stream.write(`${JSON.stringify(entry)}\n`);
+  };
+
+  return {
+    error: (msg, meta) => write('error', msg, meta),
+    warn: (msg, meta) => write('warn', msg, meta),
+    info: (msg, meta) => write('info', msg, meta),
+    debug: (msg, meta) => write('debug', msg, meta),
+    sanitizeValue
+  };
+}
+
+module.exports = {
+  createLogger,
+  sanitizeValue
+};

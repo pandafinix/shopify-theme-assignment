@@ -1,28 +1,38 @@
 /**
- * GraphQL Mutations for Shopify Admin API
- * API Version: 2025-01 / 2024-10
+ * Shopify Admin GraphQL Mutations (API Version: 2026-10)
+ *
+ * Key 2026-10 notes verified against official Shopify repositories:
+ * 1. productCreate and productUpdate accept `product: ProductCreateInput!` / `ProductUpdateInput!`
+ *    (replacing legacy `input: ProductInput!`).
+ * 2. Inventory mutations (`inventoryActivate`, `inventorySetQuantities`, `inventoryAdjustQuantities`)
+ *    require `@idempotent(key: $idempotencyKey)` since Shopify Admin API 2026-04+.
  */
 
 const PRODUCT_CREATE_MUTATION = `#graphql
-  mutation productCreate($input: ProductInput!) {
-    productCreate(input: $input) {
+  mutation productCreate($product: ProductCreateInput!) {
+    productCreate(product: $product) {
       product {
         id
         title
+        handle
         descriptionHtml
         vendor
         productType
         status
         tags
-        variants(first: 10) {
+        createdAt
+        updatedAt
+        variants(first: 25) {
           edges {
             node {
               id
               title
               price
+              compareAtPrice
               sku
               inventoryItem {
                 id
+                tracked
               }
             }
           }
@@ -37,18 +47,19 @@ const PRODUCT_CREATE_MUTATION = `#graphql
 `;
 
 const PRODUCT_UPDATE_MUTATION = `#graphql
-  mutation productUpdate($input: ProductInput!) {
-    productUpdate(input: $input) {
+  mutation productUpdate($product: ProductUpdateInput!) {
+    productUpdate(product: $product) {
       product {
         id
         title
+        handle
         descriptionHtml
         vendor
         productType
         status
         tags
         updatedAt
-        variants(first: 10) {
+        variants(first: 25) {
           edges {
             node {
               id
@@ -58,6 +69,7 @@ const PRODUCT_UPDATE_MUTATION = `#graphql
               sku
               inventoryItem {
                 id
+                tracked
               }
             }
           }
@@ -80,6 +92,10 @@ const PRODUCT_VARIANTS_BULK_UPDATE_MUTATION = `#graphql
         price
         compareAtPrice
         sku
+        inventoryItem {
+          id
+          tracked
+        }
       }
       userErrors {
         field
@@ -89,15 +105,61 @@ const PRODUCT_VARIANTS_BULK_UPDATE_MUTATION = `#graphql
   }
 `;
 
-/**
- * Modern Inventory Set Quantities Mutation (Shopify Admin API 2024+)
- * Correctly updates inventory levels at specific locations via InventoryItem IDs
- */
+const INVENTORY_ITEM_UPDATE_MUTATION = `#graphql
+  mutation inventoryItemUpdate($id: ID!, $input: InventoryItemInput!) {
+    inventoryItemUpdate(id: $id, input: $input) {
+      inventoryItem {
+        id
+        tracked
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const INVENTORY_ACTIVATE_MUTATION = `#graphql
+  mutation inventoryActivate(
+    $inventoryItemId: ID!
+    $locationId: ID!
+    $available: Int
+    $idempotencyKey: String!
+  ) {
+    inventoryActivate(
+      inventoryItemId: $inventoryItemId
+      locationId: $locationId
+      available: $available
+    ) @idempotent(key: $idempotencyKey) {
+      inventoryLevel {
+        id
+        location {
+          id
+          name
+        }
+        quantities(names: ["available"]) {
+          name
+          quantity
+        }
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
 const INVENTORY_SET_QUANTITIES_MUTATION = `#graphql
-  mutation inventorySetQuantities($input: InventorySetQuantitiesInput!) {
-    inventorySetQuantities(input: $input) {
+  mutation inventorySetQuantities(
+    $input: InventorySetQuantitiesInput!
+    $idempotencyKey: String!
+  ) {
+    inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) {
       inventoryAdjustmentGroup {
         id
+        createdAt
         reason
         changes {
           name
@@ -105,7 +167,6 @@ const INVENTORY_SET_QUANTITIES_MUTATION = `#graphql
           quantityAfterChange
           item {
             id
-            sku
           }
           location {
             id
@@ -122,10 +183,14 @@ const INVENTORY_SET_QUANTITIES_MUTATION = `#graphql
 `;
 
 const INVENTORY_ADJUST_QUANTITIES_MUTATION = `#graphql
-  mutation inventoryAdjustQuantities($input: InventoryAdjustQuantitiesInput!) {
-    inventoryAdjustQuantities(input: $input) {
+  mutation inventoryAdjustQuantities(
+    $input: InventoryAdjustQuantitiesInput!
+    $idempotencyKey: String!
+  ) {
+    inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey) {
       inventoryAdjustmentGroup {
         id
+        createdAt
         reason
         changes {
           name
@@ -136,6 +201,7 @@ const INVENTORY_ADJUST_QUANTITIES_MUTATION = `#graphql
           }
           location {
             id
+            name
           }
         }
       }
@@ -151,6 +217,8 @@ module.exports = {
   PRODUCT_CREATE_MUTATION,
   PRODUCT_UPDATE_MUTATION,
   PRODUCT_VARIANTS_BULK_UPDATE_MUTATION,
+  INVENTORY_ITEM_UPDATE_MUTATION,
+  INVENTORY_ACTIVATE_MUTATION,
   INVENTORY_SET_QUANTITIES_MUTATION,
   INVENTORY_ADJUST_QUANTITIES_MUTATION
 };

@@ -1,16 +1,33 @@
-const logger = require('../utils/logger');
+function createErrorHandler({ logger, nodeEnv }) {
+  return function errorHandler(err, req, res, _next) {
+    const statusCode = Number(err.statusCode) || 500;
+    const isServerError = statusCode >= 500;
 
-function errorHandler(err, req, res, next) {
-  logger.error('Unhandled Application Error', err);
+    logger.error('Request failed', {
+      method: req.method,
+      path: req.originalUrl,
+      statusCode,
+      code: err.code || 'INTERNAL_ERROR',
+      message: err.message
+    });
 
-  const statusCode = err.status || (err.message && err.message.includes('404') ? 404 : 500);
+    const body = {
+      error: {
+        code: err.code || 'INTERNAL_ERROR',
+        message: isServerError && nodeEnv === 'production'
+          ? 'Internal server error'
+          : err.message
+      }
+    };
 
-  res.status(statusCode).json({
-    error: err.name || 'InternalServerError',
-    message: err.message || 'An unexpected error occurred while processing the request',
-    path: req.originalUrl,
-    timestamp: new Date().toISOString()
-  });
+    if (err.details !== undefined && (!isServerError || nodeEnv !== 'production')) {
+      body.error.details = err.details;
+    }
+
+    res.status(statusCode).json(body);
+  };
 }
 
-module.exports = errorHandler;
+module.exports = {
+  createErrorHandler
+};

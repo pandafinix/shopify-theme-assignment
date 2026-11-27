@@ -1,64 +1,61 @@
-const crypto = require('crypto');
-const env = require('../config/env');
-const logger = require('../utils/logger');
+const crypto = require('node:crypto');
+const {
+  ServiceUnavailableError,
+  UnauthorizedError,
+  ValidationError
+} = require('../utils/errors');
 
-/**
- * Middleware to verify Shopify webhook HMAC signature using raw request body.
- * Constant-time comparison ensures timing attacks are mitigated.
- */
-function verifyShopifyWebhook(req, res, next) {
-  const hmacHeader = req.headers['x-shopify-hmac-sha256'];
-  const topic = req.headers['x-shopify-topic'];
-  const shopDomain = req.headers['x-shopify-shop-domain'];
-
-  if (!hmacHeader) {
-    logger.warn('Webhook rejected: Missing X-Shopify-Hmac-Sha256 header');
-    return res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Missing HMAC signature header'
-    });
-  }
-
-  // Ensure rawBody is available (buffered via express.raw or verify callback)
-  const rawBody = req.rawBody;
-  if (!rawBody) {
-    logger.error('Webhook error: Raw body not captured by middleware');
-    return res.status(500).json({
-      error: 'Internal Server Error',
-      message: 'Raw body required for HMAC verification was not found'
-    });
-  }
-
-  const secret = env.SHOPIFY_WEBHOOK_SECRET;
-  const hash = crypto
-    .createHmac('sha256', secret)
-    .update(rawBody)
-    .digest('base64');
-
-  try {
-    const hashBuffer = Buffer.from(hash, 'utf8');
-    const headerBuffer = Buffer.from(hmacHeader, 'utf8');
-
-    if (hashBuffer.length !== headerBuffer.length || !crypto.timingSafeEqual(hashBuffer, headerBuffer)) {
-      logger.warn('Webhook rejected: Invalid HMAC signature', {
-        shopDomain,
-        topic
-      });
-      return res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Invalid webhook HMAC signature'
-      });
+function verifyWebhookMiddleware({ config }) {
+  return function verifyShopifyWebhook(req, res, next) {
+    if (!config.webhookSecret) {
+      return next(
+        new ServiceUnavailableError('SHOPIFY_WEBHOOK_SECRET is not configured for HMAC verification')
+      );
     }
-  } catch (err) {
-    logger.error('Error during HMAC comparison', { err: err.message });
-    return res.status(401).json({
-      error: 'Unauthorized',
-      message: 'HMAC validation comparison failed'
-    });
-  }
 
-  logger.info(`Webhook HMAC verified successfully for topic: ${topic}`);
-  next();
+    if (!Buffer.isBuffer(req.body)) {
+      return next(
+        new Error(
+          'Webhook route requires raw Buffer body from route-scoped express.raw(); global JSON parsing must not run before HMAC verification.'
+        )
+      );
+    }
+
+    const hmacHeader = req.get('X-Shopify-Hmac-Sha256');
+    if (!hmacHeader) {
+      return next(new UnauthorizedError('Missing X-Shopify-Hmac-Sha256 header'));
+    }
+
+    const computedDigest = crypto
+      .createHmac('sha256', config.webhookSecret)
+      .update(req.body)
+      .digest();
+
+    let providedDigest;
+    try {
+      providedDigest = Buffer.from(hmacHeader.trim(), 'base64');
+    } catch {
+      return next(new UnauthorizedError('Malformed X-Shopify-Hmac-Sha256 header'));
+    }
+
+    if (
+      providedDigest.length !== computedDigest.length ||
+      !crypto.timingSafeEqual(providedDigest, computedDigest)
+    ) {
+      return next(new UnauthorizedError('Invalid Shopify webhook HMAC signature'));
+    }
+
+    try {
+      req.rawBody = req.body;
+      req.webhookPayload = JSON.parse(req.body.toString('utf8'));
+    } catch {
+      return next(new ValidationError('Webhook body must be valid UTF-8 JSON'));
+    }
+
+    return next();
+  };
 }
 
-module.exports = verifyShopifyWebhook;
+module.exports = {
+  verifyWebhookMiddleware
+};

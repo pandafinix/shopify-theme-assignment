@@ -1,168 +1,118 @@
 {
   "info": {
-    "_postman_id": "c1f7a4d9-81a2-4c28-98e3-shopify-mgmt-api",
-    "name": "Shopify Product Management API (Part 2)",
-    "description": "Postman Collection for testing Part 2 endpoints including Products GraphQL queries/mutations, inventory updates, and authenticated webhooks with duplicate prevention.",
+    "name": "Shopify Backend Assignment (Part 2 - API 2026-10)",
+    "_postman_id": "a7b6129f-2026-4c0a-9e8a-shopify-part2",
+    "description": "Postman collection for Shopify Product Management & Raw-Body HMAC Webhook API (Admin GraphQL API 2026-10).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:4000",
-      "type": "string"
-    },
-    {
-      "key": "productId",
-      "value": "gid://shopify/Product/8001001",
-      "type": "string"
-    },
-    {
-      "key": "webhookSecret",
-      "value": "test_webhook_secret_key_12345",
-      "type": "string"
-    }
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "productId", "value": "8001001" },
+    { "key": "variantId", "value": "9001001" },
+    { "key": "locationId", "value": "gid://shopify/Location/68712345678" },
+    { "key": "webhookSecret", "value": "replace_with_shopify_app_client_or_webhook_secret" },
+    { "key": "generatedHmac", "value": "" }
   ],
   "item": [
     {
-      "name": "Health & System",
-      "item": [
-        {
-          "name": "Health Check",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["health"]
-            }
-          }
-        },
-        {
-          "name": "API Root & Index",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/",
-              "host": ["{{baseUrl}}"],
-              "path": [""]
-            }
-          }
-        }
-      ]
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
     },
     {
-      "name": "Products Management",
-      "item": [
-        {
-          "name": "List Products (Cursor Pagination)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/products?first=10&status=ACTIVE",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products"],
-              "query": [
-                { "key": "first", "value": "10" },
-                { "key": "status", "value": "ACTIVE" },
-                { "key": "after", "value": "eyJsYXN0X2lkIjo4MDAxfQ==", "disabled": true }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Get Product By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/products/8001001",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "8001001"]
-            }
-          }
-        },
-        {
-          "name": "Create Product",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Heritage Canvas Rucksack\",\n  \"description\": \"Waxed 18oz canvas travel rucksack with solid brass buckles.\",\n  \"vendor\": \"Atelier Craft\",\n  \"productType\": \"Bags\",\n  \"status\": \"ACTIVE\",\n  \"tags\": [\"travel\", \"canvas\", \"backpack\"],\n  \"initialInventory\": {\n    \"quantity\": 25\n  }\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/products",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
-            }
-          }
-        },
-        {
-          "name": "Update Product (Fields, Variant Price & Inventory)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Heritage Waxed Canvas Rucksack (Updated)\",\n  \"status\": \"ACTIVE\",\n  \"variants\": [\n    {\n      \"id\": \"gid://shopify/ProductVariant/9001001\",\n      \"price\": \"195.00\",\n      \"compareAtPrice\": \"220.00\"\n    }\n  ],\n  \"inventory\": {\n    \"inventoryItemId\": \"gid://shopify/InventoryItem/7001001\",\n    \"quantity\": 45,\n    \"reason\": \"correction\"\n  }\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/products/8001001",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "8001001"]
-            }
-          }
+      "name": "List Products (Cursor Pagination + Status Filter)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/products?first=10&status=ACTIVE",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "first", "value": "10" },
+            { "key": "status", "value": "ACTIVE" }
+          ]
         }
-      ]
+      }
     },
     {
-      "name": "Webhooks & Audit",
-      "item": [
-        {
-          "name": "Product Update Webhook",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-Shopify-Topic", "value": "products/update" },
-              { "key": "X-Shopify-Shop-Domain", "value": "test-store.myshopify.com" },
-              { "key": "X-Shopify-Webhook-Id", "value": "whk_unique_uuid_1001" },
-              { "key": "X-Shopify-Hmac-Sha256", "value": "calculated_hmac_here" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"id\": 8001001,\n  \"title\": \"Heritage Waxed Canvas Rucksack\",\n  \"vendor\": \"Atelier Craft\",\n  \"status\": \"active\",\n  \"variants\": [\n    {\n      \"id\": 9001001,\n      \"price\": \"195.00\",\n      \"inventory_quantity\": 45\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/webhooks/products-update",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "webhooks", "products-update"]
-            }
-          }
+      "name": "Get Product By ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "Create Product + Variant Price + Initial Inventory",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Organic Merino Crewneck\",\n  \"descriptionHtml\": \"<p>Midweight traceable merino wool knit.</p>\",\n  \"vendor\": \"Northwind Studio\",\n  \"productType\": \"Knitwear\",\n  \"status\": \"DRAFT\",\n  \"tags\": [\"merino\", \"winter\"],\n  \"variant\": {\n    \"price\": \"129.00\",\n    \"compareAtPrice\": \"159.00\",\n    \"sku\": \"NW-MER-001\"\n  },\n  \"inventory\": {\n    \"quantity\": 25,\n    \"locationId\": \"{{locationId}}\",\n    \"reason\": \"correction\"\n  }\n}"
         },
+        "url": "{{baseUrl}}/api/products"
+      }
+    },
+    {
+      "name": "Update Product, Variant Price & Location Inventory",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Organic Merino Crewneck (Updated)\",\n  \"status\": \"ACTIVE\",\n  \"variants\": [\n    {\n      \"id\": \"{{variantId}}\",\n      \"price\": \"119.00\",\n      \"compareAtPrice\": \"159.00\"\n    }\n  ],\n  \"inventory\": {\n    \"locationId\": \"{{locationId}}\",\n    \"quantity\": 42,\n    \"reason\": \"correction\"\n  }\n}"
+        },
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "Webhook: products/update (Auto HMAC-SHA256)",
+      "event": [
         {
-          "name": "List Recorded Webhook Events",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/webhooks/events?limit=20",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "webhooks", "events"],
-              "query": [
-                { "key": "limit", "value": "20" }
-              ]
-            }
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const CryptoJS = require('crypto-js');",
+              "const rawBody = pm.request.body.raw;",
+              "const secret = pm.collectionVariables.get('webhookSecret');",
+              "const hash = CryptoJS.HmacSHA256(rawBody, secret);",
+              "pm.collectionVariables.set('generatedHmac', CryptoJS.enc.Base64.stringify(hash));"
+            ]
           }
         }
-      ]
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Shopify-Topic", "value": "products/update" },
+          { "key": "X-Shopify-Shop-Domain", "value": "your-dev-store.myshopify.com" },
+          { "key": "X-Shopify-Webhook-Id", "value": "{{$guid}}" },
+          { "key": "X-Shopify-API-Version", "value": "2026-10" },
+          { "key": "X-Shopify-Hmac-Sha256", "value": "{{generatedHmac}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 8001001,\n  \"admin_graphql_api_id\": \"gid://shopify/Product/8001001\",\n  \"title\": \"Organic Merino Crewneck (Updated)\",\n  \"status\": \"active\",\n  \"updated_at\": \"2026-11-27T14:30:00Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/webhooks/products-update"
+      }
+    },
+    {
+      "name": "List Persisted Webhook Events",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/webhooks/events?limit=20"
+      }
     }
   ]
 }

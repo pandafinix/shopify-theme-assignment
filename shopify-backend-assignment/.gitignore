@@ -1,6 +1,8 @@
 node_modules/
 .env
-.env.local
+.env.*
+!.env.example
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
 *.log
-npm-debug.log*
-.DS_Store
