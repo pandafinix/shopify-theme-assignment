@@ -322,6 +322,7 @@ flowchart LR
 ### Live Dev-Store Smoke-Test Status
 
 - **Verified Live-Test Topology:** End-to-end live verification ran locally on `http://localhost:4000` exposed via a `cloudflared` quick tunnel (`https://<tunnel>.trycloudflare.com/api/webhooks/shopify` -> `http://localhost:4000`) connected to real Shopify dev store `kuswv1-w1.myshopify.com` (Arena's ephemeral sandbox preview URL serves as an alternate single-host setup when active, whereas `cloudflared` -> local avoids sandbox egress restrictions on outbound `*.myshopify.com` calls). All credentials, signing secrets, and `msk_` keys are redacted below.
+- **Quick-Tunnel Limitation (Verified in Practice):** Cloudflare quick tunnels (`trycloudflare.com`) have no uptime guarantee; if the tunnel restarts, the public URL changes and the Shopify webhook callback URL must be re-pointed in Shopify Admin (or via `webhookSubscriptionUpdate`). Production deployments should use a stable custom HTTPS domain or named Cloudflare Tunnel.
 
 | Step | Scope | Status & Redacted Evidence |
 | --- | --- | --- |
@@ -332,5 +333,6 @@ flowchart LR
 | `3d` | `POST /api/stores/connect` (`kuswv1-w1.myshopify.com`) | **PASSED** — store connected with `AES-256-GCM` secret encryption at rest and SHA-256 hashed `X-Store-Key` (`[REDACTED]`) issued |
 | `3e` | First live `products/update` webhook delivery | **PASSED** — HMAC verified (`200 OK`), row created with `sourceSurface: shopify_webhook`, `actorName: "Unknown / not supplied by event source"`, `eventTimestampIst: "2026-11-28 13:44:59 IST"`, `diffStatus: partial_after_only`, `ingestionDelayMs: 3013` |
 | `3f` | Second live `products/update` webhook + CSV export | **PASSED** — `diffStatus: available`, `changedFields: ["variants"]`, `previousValues` `995.00` -> `updatedValues` `997.00`, `receivedAtIst` `13:47:17 IST`; `GET /api/activities/export` returned RFC-4180 CSV header + 2 rows |
+| Recording Run | Live Part 3 OBS Demo (`Classic Cotton Tee` edit) | **PASSED** — `products/update`, `999.00` -> `1001.00`, event `19:29:07 IST`, ingested `19:29:09 IST`, delay `2787 ms`, `diffStatus: available`, `attributionStatus: unknown`, `isOutOfOrder: false` |
 
 
