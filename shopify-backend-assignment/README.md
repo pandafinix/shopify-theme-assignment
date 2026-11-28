@@ -320,14 +320,17 @@ flowchart LR
 > Full diagrams, all 7 **Section 3.11 Architecture Walkthrough Q&A** answers, and the detailed coverage matrix live in [`ARCHITECTURE-AND-WALKTHROUGH.md`](./ARCHITECTURE-AND-WALKTHROUGH.md).
 
 ### Live Dev-Store Smoke-Test Status
-| Step | Scope | Status |
+
+- **Verified Live-Test Topology:** End-to-end live verification ran locally on `http://localhost:4000` exposed via a `cloudflared` quick tunnel (`https://<tunnel>.trycloudflare.com/api/webhooks/shopify` -> `http://localhost:4000`) connected to real Shopify dev store `kuswv1-w1.myshopify.com` (Arena's ephemeral sandbox preview URL serves as an alternate single-host setup when active, whereas `cloudflared` -> local avoids sandbox egress restrictions on outbound `*.myshopify.com` calls). All credentials, signing secrets, and `msk_` keys are redacted below.
+
+| Step | Scope | Status & Redacted Evidence |
 | --- | --- | --- |
-| Automated Unit & Integration Suite (`npm test`) | 21/21 passing (Parts 2 & 3) | **PASSED** |
-| `3a` | `GET /health` (`shopifyConfigured: true`, API `2026-10`) | **PASSED** |
-| `3d` (Sandbox store onboarding) | `POST /api/stores/connect` (`kuswv1-w1.myshopify.com`) | **PASSED** |
-| `3b` | `GET /api/products` against live `kuswv1-w1.myshopify.com` | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
-| `3c` | `POST` -> `PUT` -> `DELETE` `"SMOKE TEST DELETE ME"` | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
-| `3e` | First live `products/update` webhook -> IST + Unknown-Actor badge | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
-| `3f` | Second live `products/update` -> Before/After diff + CSV export | `[PENDING LIVE DEV-STORE CONFIRMATION]` |
+| Automated Unit & Integration Suite (`npm test`) | Parts 2 & 3 (`products`, `inventory`, `webhooks`, `shopifyClient`, `masterLogs`) | **PASSED** (`21/21` tests passing) |
+| `3a` | `GET /health` (local + `cloudflared` tunnel) | **PASSED** — all configuration flags `true`, API version `2026-10` |
+| `3b` | `GET /api/products` against live `kuswv1-w1.myshopify.com` | **PASSED** — returned 5 real store products (`Classic Cotton Tee`, `Mug Without Photo`, `Snow Leopard`, `Kookabura Wooden Bat`, `Duke Cricket Balls`), `hasNextPage: false` |
+| `3c` | `POST` -> `PUT` -> `DELETE` `"SMOKE TEST DELETE ME"` | **PASSED** — created product (`15614008262756`), updated variant price `99.00` -> `149.00` via `PUT`, and cleaned up via `DELETE` (`deletedProductId` returned) |
+| `3d` | `POST /api/stores/connect` (`kuswv1-w1.myshopify.com`) | **PASSED** — store connected with `AES-256-GCM` secret encryption at rest and SHA-256 hashed `X-Store-Key` (`[REDACTED]`) issued |
+| `3e` | First live `products/update` webhook delivery | **PASSED** — HMAC verified (`200 OK`), row created with `sourceSurface: shopify_webhook`, `actorName: "Unknown / not supplied by event source"`, `eventTimestampIst: "2026-11-28 13:44:59 IST"`, `diffStatus: partial_after_only`, `ingestionDelayMs: 3013` |
+| `3f` | Second live `products/update` webhook + CSV export | **PASSED** — `diffStatus: available`, `changedFields: ["variants"]`, `previousValues` `995.00` -> `updatedValues` `997.00`, `receivedAtIst` `13:47:17 IST`; `GET /api/activities/export` returned RFC-4180 CSV header + 2 rows |
 
 

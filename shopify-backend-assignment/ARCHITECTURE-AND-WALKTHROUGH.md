@@ -2,7 +2,7 @@
 
 > **API Version:** Shopify Admin GraphQL API `2026-10` (`ApiVersion.October26`, verified against `Shopify/shopify-app-js`).  
 > **Time Standard:** Stored in **UTC** (`ISO-8601`), displayed in **`Asia/Kolkata` (IST)**.  
-> **Live Smoke-Test Status:** Sandbox `GET /health` & `POST /api/stores/connect` verified; Steps `3b–3f` `[PENDING LIVE DEV-STORE CONFIRMATION]`.
+> **Live Smoke-Test Status:** All steps `3a–3f` **PASSED** against real dev store `kuswv1-w1.myshopify.com` via `cloudflared` quick tunnel -> `http://localhost:4000` (with Arena sandbox preview available as an alternate single-host setup).
 
 ---
 
@@ -85,6 +85,8 @@ flowchart LR
 ---
 
 ## 3. Section 3.11 Architecture Walkthrough — Q&A Defense
+
+The seven answers below trace directly to the implemented Express + `node:sqlite` + GraphQL `2026-10` codebase (verified end-to-end against `kuswv1-w1.myshopify.com` via `cloudflared` -> `localhost:4000` for Steps `3a–3f`, alongside `21/21` automated tests) and explicitly separate verified prototype behavior from proposed production scaling extensions.
 
 ### Q1. How would you onboard, authenticate, and disconnect multiple Shopify stores securely?
 - **MVP Implementation (`src/services/storeService.js`, `src/utils/crypto.js`, `src/middleware/tenantAuth.js`):**
