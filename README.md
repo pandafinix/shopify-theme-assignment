@@ -180,3 +180,31 @@ All Part 2 (Product & Inventory GraphQL `2026-10` REST API + raw-body HMAC webho
 - [`shopify-backend-assignment/README.md`](./shopify-backend-assignment/README.md) — API endpoints, `getToken()` 24h refresh helper, Postman collection, live demo script, redacted sample payloads, and live smoke-test checklist.
 - [`shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md`](./shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md) — Mermaid architecture diagrams, Platform-Limitations Coverage Matrix (Section 3.10), and all 7 Section 3.11 Walkthrough Q&A defense answers.
 
+
+## Demo evidence
+
+### Theme Editor Settings Panel
+| Content Source Group | Layout & Controls + Colors Groups |
+| :---: | :---: |
+| ![Content Source](screenshots/shot1a.png) | ![Layout & Colors](screenshots/shot1b.png) |
+
+### Four Dynamic Content Types
+| Products | Collections | Blog Articles | Pages |
+| :---: | :---: | :---: | :---: |
+| ![Products](screenshots/shot2.png) | ![Collections](screenshots/shot3.png) | ![Blog Articles](screenshots/shot4.png) | ![Pages](screenshots/shot5.png) |
+
+### Responsive Layout, Controls & Multi-Instance Behaviour
+| Mobile (~1.25 cards) | Desktop Wide | Arrow States | Two Stacked Instances |
+| :---: | :---: | :---: | :---: |
+| ![Mobile](screenshots/shot6.png) | ![Desktop](screenshots/shot7.png) | ![Arrows](screenshots/shot8.png) | ![Two instances](screenshots/shot9.png) |
+
+### Verified Storefront Behaviour
+- One reusable Liquid section renders Products, Collections, Blog Articles and Pages via the `content_type` setting.
+- Compare-at price renders only when present; missing images fall back to fixed-aspect-ratio placeholders.
+- Cards link to product / collection / article / page URLs (`/pages/about-us` verified on the storefront).
+- `@shopify/theme-check-node` passes with 0 offenses; schema uses valid `article_list`.
+- **Draft-preview note:** the unpublished draft-theme preview can 404 on `/pages/*`; links resolve on the published storefront.
+
+### Part 3 demo recording
+
+[Watch the demo video](video/shopify-audit-demo-satyam-jha.mp4) (~2 min, 1080p, silent)
