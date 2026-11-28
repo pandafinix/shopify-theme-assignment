@@ -136,3 +136,31 @@ The seven answers below trace directly to the implemented Express + `node:sqlite
   - Never persist customer payment data, customer addresses, or raw tokens/secrets in `activities` or structured logs (`src/utils/logger.js` recursively redacts `token`, `secret`, `hmac`, `email`, `phone`, `address`).
   - CSV exports (`GET /api/activities/export`) sanitize spreadsheet formulas (`=`, `+`, `-`, `@` prefixed with `'`) and enforce tenant isolation.
 - **RBAC Access Model (Production):** `master_admin` (cross-store + connect/disconnect), `agency_auditor` (cross-store read-only), `store_owner` (single-store read + export + disconnect), and `store_viewer` (single-store UI read-only, no CSV export).
+
+---
+
+## 4. Optional Bonus Challenges Coverage (All 13 Items)
+
+### Part 2 — Optional Bonus Challenges (6 Items)
+
+| # | Bonus Challenge | Status | Evidence / Reason |
+| --- | --- | --- | --- |
+| 1 | Bulk product updates using GraphQL or Shopify Bulk Operations | **NOT DONE** | Implemented single-product `productUpdate` + `productVariantsBulkUpdate`; bulk operations (`bulkOperationRunMutation`) were out of scope for the focused MVP. |
+| 2 | Bulk product import with progress/status tracking | **NOT DONE** | No CSV/bulk product import job endpoint or job-status tracker implemented. |
+| 3 | Inventory synchronization with appropriate location handling | **DONE** | `src/services/inventoryService.js` resolves active `Location` GIDs (`GET_LOCATIONS_QUERY`), enables tracking (`inventoryItemUpdate`), sets/adjusts quantities with `@idempotent(key:)`, and falls back to `inventoryActivate @idempotent` (`tests/inventory.test.js`). |
+| 4 | Product search with filters and cursor pagination | **DONE** | `GET /api/products` (`src/services/productService.js`, `src/middleware/requestValidator.js`) supports `search`, `status` (`ACTIVE`/`DRAFT`/`ARCHIVED`), and bidirectional cursor pagination `first`/`after` and `last`/`before` (`tests/products.test.js`). |
+| 5 | Caching for frequently accessed read operations | **NOT DONE** | Product reads query Shopify Admin GraphQL directly without an in-memory/Redis response cache layer. |
+| 6 | Retry queue or dead-letter handling for failed asynchronous jobs | **NOT DONE** | Part 2 uses synchronous exponential-backoff retries (`src/services/shopifyClient.js`) rather than an async job queue; Part 3 separately persists failed webhook deliveries as `dead_letter` in `webhook_deliveries`. |
+
+### Part 3 — Optional Bonus Challenges (7 Items)
+
+| # | Bonus Challenge | Status | Evidence / Reason |
+| --- | --- | --- | --- |
+| 7 | Real-time dashboard refresh using Server-Sent Events or WebSockets | **NOT DONE** | `src/public/dashboard.html` provides an optional 5-second polling auto-refresh toggle instead of SSE/WebSockets. |
+| 8 | Email or Slack alerts for selected high-risk activities | **NOT DONE** | No outbound email/Slack alerting integration implemented in the MVP. |
+| 9 | Flag changes made outside approved deployment windows | **NOT DONE** | No deployment-window schedule enforcement or out-of-window flagging rule implemented. |
+| 10 | Identify unknown actors and highlight events with incomplete attribution | **DONE** | `src/services/activityNormalizer.js` emits `actorName: 'Unknown / not supplied by event source'` (`attributionStatus: 'unknown'`), `src/public/dashboard.html` highlights them with an amber badge, and `GET /api/activities/summary` counts `unknownActorEvents` (verified live in Step `3e` & `tests/masterLogs.test.js`). |
+| 11 | Export filtered activity logs to CSV | **DONE** | `GET /api/activities/export` (`src/routes/activityRoutes.js`, `src/services/activityService.js`) streams RFC-4180 CSV with IST timestamps, active query filters, tenant isolation, and formula-injection escaping (verified live in Step `3f` & `tests/masterLogs.test.js`). |
+| 12 | Compare before/after values and present a readable field-level diff | **DONE** | `computeFieldDiff()` + timestamp-safe `resource_snapshots` (`src/services/activityService.js`) computes `changedFields`, `previousValues`, and `updatedValues`, rendered in `/dashboard`'s detail modal (verified live in Step `3f` & `tests/masterLogs.test.js`). |
+| 13 | Add a Git/CI integration for theme code deployment audit events | **DONE** | `POST /api/webhooks/deployments` (`src/routes/masterWebhookRoutes.js`, `src/services/activityNormalizer.js`) verifies `X-Hub-Signature-256` and records `themes_and_code` / `git_ci_cd` events with `author`, `commitSha`, `branch`, and `targetThemeId` (`tests/masterLogs.test.js`). |
+

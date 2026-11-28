@@ -317,7 +317,7 @@ flowchart LR
 | Git / CI-CD Theme Deployments | Verified (`POST /api/webhooks/deployments`) | Captures verified `author`, `commitSha`, `branch`, `targetThemeId`; Shopify Admin `themes/*` does not emit Liquid line-level diffs. |
 | Complete Admin Activity / Plus Staff Audit Logs | Documented production supplement | Requires async Shopify GraphQL `events` (`BasicEvent`) enrichment or Shopify Plus Audit API where permitted. |
 
-> Full diagrams, all 7 **Section 3.11 Architecture Walkthrough Q&A** answers, and the detailed coverage matrix live in [`ARCHITECTURE-AND-WALKTHROUGH.md`](./ARCHITECTURE-AND-WALKTHROUGH.md).
+> Full diagrams, all 7 **Section 3.11 Architecture Walkthrough Q&A** answers, the detailed coverage matrix, and all **13 Optional Bonus Challenges** (`6 DONE / 7 NOT DONE`) are documented in [`ARCHITECTURE-AND-WALKTHROUGH.md`](./ARCHITECTURE-AND-WALKTHROUGH.md#4-optional-bonus-challenges-coverage-all-13-items).
 
 ### Live Dev-Store Smoke-Test Status
 
