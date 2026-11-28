@@ -1,79 +1,109 @@
 {%- comment -%}
-  Renders a product card for the multipurpose listing section
+  Product Card Snippet
   Parameters:
-    - product: {Object} Product Liquid object
-    - show_vendor: {Boolean}
+    - product: {Object} Shopify Product drop
+    - card_sizes: {String} Responsive sizes attribute value
+    - show_vendor: {Boolean} Whether to display product vendor
 {%- endcomment -%}
 
-<article class="mpl-card mpl-card--product" role="group" aria-roledescription="slide">
-  <div class="mpl-card__media-wrapper">
-    <a href="{{ product.url }}" class="mpl-card__link mpl-card__media-link" aria-label="{{ product.title | escape }}" tabindex="-1">
-      {%- if product.featured_media -%}
-        {{ product.featured_media | image_url: width: 600 | image_tag:
-          loading: 'lazy',
-          decoding: 'async',
-          widths: '240, 360, 480, 600',
-          sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
-          alt: product.featured_media.alt | default: product.title | escape,
-          class: 'mpl-card__image'
+{%- if product != blank and product.url != blank -%}
+  {%- liquid
+    assign badge_meta = product.metafields.custom.badge
+    assign badge_text = badge_meta.value | default: badge_meta
+    assign material_meta = product.metafields.custom.material
+    assign material_text = material_meta.value | default: material_meta
+    assign has_discount = false
+    if product.compare_at_price != blank and product.compare_at_price > product.price
+      assign has_discount = true
+    endif
+    assign img_sizes = card_sizes | default: '(min-width: 1100px) 25vw, (min-width: 640px) 50vw, 82vw'
+  -%}
+
+  <article class="mpl-card mpl-card--product">
+    <div class="mpl-card__media">
+      {%- if product.featured_media != blank -%}
+        {%- assign product_alt = product.featured_media.alt | default: product.title | escape -%}
+        {{
+          product.featured_media
+          | image_url: width: 800
+          | image_tag:
+            loading: 'lazy',
+            decoding: 'async',
+            widths: '240, 360, 480, 600, 800',
+            sizes: img_sizes,
+            alt: product_alt,
+            class: 'mpl-card__image'
         }}
       {%- else -%}
-        <div class="mpl-card__image-placeholder mpl-card__image-placeholder--product" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <div class="mpl-card__placeholder" role="img" aria-label="{{ product.title | escape }} - {{ 'general.listing.no_image' | t }}">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
             <circle cx="8.5" cy="8.5" r="1.5"></circle>
-            <polyline points="21 15 16 10 5 21"></polyline>
+            <path d="M21 15l-5-5L5 21"></path>
           </svg>
-          <span class="mpl-card__placeholder-label">No image available</span>
+          <span class="mpl-card__placeholder-text">{{ 'general.listing.no_image' | t }}</span>
         </div>
       {%- endif -%}
-    </a>
 
-    {%- comment -%} Badges {%- endcomment -%}
-    <div class="mpl-card__badges">
-      {%- if product.available == false -%}
-        <span class="mpl-badge mpl-badge--soldout">Sold out</span>
-      {%- elsif product.compare_at_price > product.price -%}
-        <span class="mpl-badge mpl-badge--sale">Sale</span>
-      {%- endif -%}
+      {%- if product.available == false or has_discount or badge_text != blank -%}
+        <div class="mpl-card__badges">
+          {%- if product.available == false -%}
+            <span class="mpl-badge mpl-badge--soldout">{{ 'general.listing.sold_out' | t }}</span>
+          {%- elsif has_discount -%}
+            <span class="mpl-badge mpl-badge--sale">{{ 'general.listing.on_sale' | t }}</span>
+          {%- endif -%}
 
-      {%- if product.metafields.custom.badge != blank -%}
-        <span class="mpl-badge mpl-badge--custom">{{ product.metafields.custom.badge.value | default: product.metafields.custom.badge }}</span>
-      {%- endif -%}
-    </div>
-  </div>
-
-  <div class="mpl-card__content">
-    {%- if product.vendor != blank -%}
-      <div class="mpl-card__meta">{{ product.vendor | escape }}</div>
-    {%- endif -%}
-
-    <h3 class="mpl-card__title">
-      <a href="{{ product.url }}" class="mpl-card__link">
-        {{ product.title | escape }}
-      </a>
-    </h3>
-
-    {%- if product.metafields.custom.material != blank -%}
-      <p class="mpl-card__attribute">
-        <span class="mpl-card__attribute-label">Material:</span>
-        <span class="mpl-card__attribute-val">{{ product.metafields.custom.material.value | default: product.metafields.custom.material }}</span>
-      </p>
-    {%- endif -%}
-
-    <div class="mpl-card__price-wrapper">
-      {%- if product.compare_at_price > product.price -%}
-        <span class="mpl-card__price mpl-card__price--sale">
-          <span class="visually-hidden">Sale price: </span>{{ product.price | money }}
-        </span>
-        <s class="mpl-card__price mpl-card__price--compare">
-          <span class="visually-hidden">Regular price: </span>{{ product.compare_at_price | money }}
-        </s>
-      {%- else -%}
-        <span class="mpl-card__price">
-          {{ product.price | money }}
-        </span>
+          {%- if badge_text != blank -%}
+            <span class="mpl-badge mpl-badge--custom">{{ badge_text | escape }}</span>
+          {%- endif -%}
+        </div>
       {%- endif -%}
     </div>
-  </div>
-</article>
+
+    <div class="mpl-card__body">
+      {%- if show_vendor and product.vendor != blank -%}
+        <p class="mpl-card__meta">{{ product.vendor | escape }}</p>
+      {%- endif -%}
+
+      <h3 class="mpl-card__title">
+        <a href="{{ product.url }}" class="mpl-card__primary-link">
+          {{ product.title | escape }}
+        </a>
+      </h3>
+
+      {%- if material_text != blank -%}
+        <p class="mpl-card__attribute">
+          <span class="mpl-card__attribute-label">{{ 'general.listing.material_label' | t }}:</span>
+          <span>{{ material_text | escape }}</span>
+        </p>
+      {%- endif -%}
+
+      <div class="mpl-card__price-row">
+        {%- if has_discount -%}
+          <span class="mpl-card__price mpl-card__price--sale">
+            <span class="visually-hidden">{{ 'general.listing.sale_price' | t }}: </span>
+            {%- if product.price_varies -%}
+              {%- assign min_price_money = product.price_min | money -%}
+              {{ 'general.listing.from_price_html' | t: price: min_price_money }}
+            {%- else -%}
+              {{ product.price | money }}
+            {%- endif -%}
+          </span>
+          <s class="mpl-card__price-compare">
+            <span class="visually-hidden">{{ 'general.listing.regular_price' | t }}: </span>
+            {{ product.compare_at_price | money }}
+          </s>
+        {%- else -%}
+          <span class="mpl-card__price">
+            {%- if product.price_varies -%}
+              {%- assign min_price_money = product.price_min | money -%}
+              {{ 'general.listing.from_price_html' | t: price: min_price_money }}
+            {%- else -%}
+              {{ product.price | money }}
+            {%- endif -%}
+          </span>
+        {%- endif -%}
+      </div>
+    </div>
+  </article>
+{%- endif -%}

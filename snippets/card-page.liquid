@@ -1,66 +1,74 @@
 {%- comment -%}
-  Renders a page card for the multipurpose listing section
+  Page Card Snippet
   Parameters:
-    - page: {Object} Page Liquid object
+    - page: {Object} Shopify Page drop
+    - custom_image: {Object} Optional image_picker from page_item block
+    - custom_excerpt: {String} Optional excerpt override from page_item block
+    - card_sizes: {String} Responsive sizes attribute value
 {%- endcomment -%}
 
-<article class="mpl-card mpl-card--page" role="group" aria-roledescription="slide">
-  <div class="mpl-card__media-wrapper">
-    <a href="{{ page.url }}" class="mpl-card__link mpl-card__media-link" aria-label="{{ page.title | escape }}" tabindex="-1">
-      {%- liquid
-        assign page_image = page.metafields.custom.featured_image | default: null
-      -%}
+{%- if page != blank and page.url != blank and page.title != blank -%}
+  {%- liquid
+    assign page_image = custom_image
+    if page_image == blank and page.metafields.custom.featured_image != blank
+      assign page_image = page.metafields.custom.featured_image.value | default: page.metafields.custom.featured_image
+    endif
+    assign raw_excerpt = custom_excerpt | default: page.content
+    assign page_excerpt = raw_excerpt | strip_html | truncatewords: 22
+    assign img_sizes = card_sizes | default: '(min-width: 1100px) 25vw, (min-width: 640px) 50vw, 82vw'
+  -%}
 
+  <article class="mpl-card mpl-card--page">
+    <div class="mpl-card__media">
       {%- if page_image != blank -%}
-        {{ page_image | image_url: width: 600 | image_tag:
-          loading: 'lazy',
-          decoding: 'async',
-          widths: '240, 360, 480, 600',
-          sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
-          alt: page_image.alt | default: page.title | escape,
-          class: 'mpl-card__image'
+        {%- assign page_alt = page_image.alt | default: page.title | escape -%}
+        {{
+          page_image
+          | image_url: width: 800
+          | image_tag:
+            loading: 'lazy',
+            decoding: 'async',
+            widths: '240, 360, 480, 600, 800',
+            sizes: img_sizes,
+            alt: page_alt,
+            class: 'mpl-card__image'
         }}
       {%- else -%}
-        <div class="mpl-card__image-placeholder mpl-card__image-placeholder--page" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+        <div class="mpl-card__placeholder" role="img" aria-label="{{ page.title | escape }}">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="16" y1="13" x2="8" y2="13"></line>
             <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
           </svg>
-          <span class="mpl-card__placeholder-label">Store Page</span>
+          <span class="mpl-card__placeholder-text">{{ 'general.listing.page_badge' | t }}</span>
         </div>
       {%- endif -%}
-    </a>
 
-    <div class="mpl-card__badges">
-      <span class="mpl-badge mpl-badge--info">Information</span>
-    </div>
-  </div>
-
-  <div class="mpl-card__content">
-    <div class="mpl-card__meta">Page</div>
-
-    <h3 class="mpl-card__title">
-      <a href="{{ page.url }}" class="mpl-card__link">
-        {{ page.title | escape }}
-      </a>
-    </h3>
-
-    {%- if page.content != blank -%}
-      <div class="mpl-card__excerpt">
-        {{ page.content | strip_html | truncatewords: 22 }}
+      <div class="mpl-card__badges">
+        <span class="mpl-badge mpl-badge--neutral">{{ 'general.listing.page_badge' | t }}</span>
       </div>
-    {%- endif -%}
-
-    <div class="mpl-card__action">
-      <a href="{{ page.url }}" class="mpl-card__text-link">
-        Learn More
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-          <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-        </svg>
-      </a>
     </div>
-  </div>
-</article>
+
+    <div class="mpl-card__body">
+      <p class="mpl-card__meta">{{ 'general.listing.page_badge' | t }}</p>
+
+      <h3 class="mpl-card__title">
+        <a href="{{ page.url }}" class="mpl-card__primary-link">
+          {{ page.title | escape }}
+        </a>
+      </h3>
+
+      {%- if page_excerpt != blank -%}
+        <p class="mpl-card__excerpt">{{ page_excerpt }}</p>
+      {%- endif -%}
+
+      <div class="mpl-card__footer">
+        <span class="mpl-card__cta" aria-hidden="true">
+          <span>{{ 'general.listing.learn_more' | t }}</span>
+          {% render 'icon-arrow', direction: 'inline' %}
+        </span>
+      </div>
+    </div>
+  </article>
+{%- endif -%}

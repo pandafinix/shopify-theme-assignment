@@ -1,71 +1,74 @@
 {%- comment -%}
-  Renders a blog article card for the multipurpose listing section
+  Blog Article Card Snippet
   Parameters:
-    - article: {Object} Article Liquid object
+    - article: {Object} Shopify Article drop
+    - card_sizes: {String} Responsive sizes attribute value
 {%- endcomment -%}
 
-<article class="mpl-card mpl-card--article" role="group" aria-roledescription="slide">
-  <div class="mpl-card__media-wrapper">
-    <a href="{{ article.url }}" class="mpl-card__link mpl-card__media-link" aria-label="{{ article.title | escape }}" tabindex="-1">
-      {%- if article.image -%}
-        {{ article.image | image_url: width: 600 | image_tag:
-          loading: 'lazy',
-          decoding: 'async',
-          widths: '240, 360, 480, 600',
-          sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
-          alt: article.image.alt | default: article.title | escape,
-          class: 'mpl-card__image'
+{%- if article != blank and article.url != blank and article.published_at != blank -%}
+  {%- liquid
+    assign article_excerpt = article.excerpt_or_content | strip_html | truncatewords: 20
+    assign img_sizes = card_sizes | default: '(min-width: 1100px) 25vw, (min-width: 640px) 50vw, 82vw'
+  -%}
+
+  <article class="mpl-card mpl-card--article">
+    <div class="mpl-card__media">
+      {%- if article.image != blank -%}
+        {%- assign article_alt = article.image.alt | default: article.title | escape -%}
+        {{
+          article.image
+          | image_url: width: 800
+          | image_tag:
+            loading: 'lazy',
+            decoding: 'async',
+            widths: '240, 360, 480, 600, 800',
+            sizes: img_sizes,
+            alt: article_alt,
+            class: 'mpl-card__image'
         }}
       {%- else -%}
-        <div class="mpl-card__image-placeholder mpl-card__image-placeholder--article" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+        <div class="mpl-card__placeholder" role="img" aria-label="{{ article.title | escape }} - {{ 'general.listing.no_image' | t }}">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
             <path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path>
           </svg>
-          <span class="mpl-card__placeholder-label">No article image</span>
+          <span class="mpl-card__placeholder-text">{{ 'general.listing.no_image' | t }}</span>
         </div>
       {%- endif -%}
-    </a>
 
-    {%- if article.tags.first != blank -%}
-      <div class="mpl-card__badges">
-        <span class="mpl-badge mpl-badge--tag">{{ article.tags.first | escape }}</span>
-      </div>
-    {%- endif -%}
-  </div>
-
-  <div class="mpl-card__content">
-    <div class="mpl-card__meta">
-      <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">
-        {{ article.published_at | date: '%B %d, %Y' }}
-      </time>
-      {%- if article.author != blank -%}
-        <span class="mpl-card__meta-separator" aria-hidden="true">•</span>
-        <span class="mpl-card__author">{{ article.author | escape }}</span>
+      {%- if article.tags.first != blank -%}
+        <div class="mpl-card__badges">
+          <span class="mpl-badge mpl-badge--neutral">{{ article.tags.first | escape }}</span>
+        </div>
       {%- endif -%}
     </div>
 
-    <h3 class="mpl-card__title">
-      <a href="{{ article.url }}" class="mpl-card__link">
-        {{ article.title | escape }}
-      </a>
-    </h3>
-
-    {%- liquid
-      assign article_excerpt = article.excerpt_or_content | strip_html | truncatewords: 20
-    -%}
-    {%- if article_excerpt != blank -%}
-      <div class="mpl-card__excerpt">
-        {{ article_excerpt }}
+    <div class="mpl-card__body">
+      <div class="mpl-card__meta">
+        <time datetime="{{ article.published_at | date: '%Y-%m-%dT%H:%M:%SZ' }}">
+          {{ article.published_at | date: '%b %d, %Y' }}
+        </time>
+        {%- if article.author != blank -%}
+          <span class="mpl-card__meta-sep" aria-hidden="true">&middot;</span>
+          <span>{{ article.author | escape }}</span>
+        {%- endif -%}
       </div>
-    {%- endif -%}
 
-    <div class="mpl-card__action">
-      <a href="{{ article.url }}" class="mpl-card__text-link">
-        Read Article
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-          <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.19l-3.72-3.72a.75.75 0 0 1 1.06-1.06l5 5a.75.75 0 0 1 0 1.06l-5 5a.75.75 0 0 1-1.06-1.06l3.72-3.72H1.75A.75.75 0 0 1 1 8z"/>
-        </svg>
-      </a>
+      <h3 class="mpl-card__title">
+        <a href="{{ article.url }}" class="mpl-card__primary-link">
+          {{ article.title | escape }}
+        </a>
+      </h3>
+
+      {%- if article_excerpt != blank -%}
+        <p class="mpl-card__excerpt">{{ article_excerpt }}</p>
+      {%- endif -%}
+
+      <div class="mpl-card__footer">
+        <span class="mpl-card__cta" aria-hidden="true">
+          <span>{{ 'general.listing.read_article' | t }}</span>
+          {% render 'icon-arrow', direction: 'inline' %}
+        </span>
+      </div>
     </div>
-  </div>
-</article>
+  </article>
+{%- endif -%}

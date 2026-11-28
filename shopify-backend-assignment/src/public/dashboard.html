@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Master Logs Dashboard — Centralized Shopify Audit Trail</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #1d4ed8;
+        --accent-soft: #eff6ff;
+        --warn-bg: #fef3c7;
+        --warn-text: #92400e;
+        --danger-bg: #fee2e2;
+        --danger-text: #991b1b;
+        --ok-bg: #dcfce7;
+        --ok-text: #166534;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.45;
+      }
+      header {
+        background: #0f172a;
+        color: #f8fafc;
+        padding: 18px 28px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+      header p {
+        margin: 2px 0 0;
+        font-size: 0.85rem;
+        color: #cbd5e1;
+      }
+      .auth-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .auth-bar select,
+      .auth-bar input,
+      .auth-bar button {
+        height: 36px;
+        border-radius: 6px;
+        border: 1px solid #334155;
+        font-size: 0.85rem;
+        padding: 0 10px;
+      }
+      .auth-bar select,
+      .auth-bar input {
+        background: #1e293b;
+        color: #f8fafc;
+      }
+      .auth-bar input { width: 250px; }
+      .btn-primary {
+        background: #2563eb;
+        color: #ffffff;
+        border-color: #2563eb !important;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        height: 36px;
+        padding: 0 12px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      main {
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      .banner {
+        display: none;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 18px;
+        font-size: 0.9rem;
+        font-weight: 500;
+      }
+      .banner.error {
+        display: block;
+        background: var(--danger-bg);
+        color: var(--danger-text);
+        border: 1px solid #fecaca;
+      }
+      .banner.info {
+        display: block;
+        background: var(--accent-soft);
+        color: #1e40af;
+        border: 1px solid #bfdbfe;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+      .metric-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+      .metric-card__label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      .metric-card__value {
+        margin-top: 6px;
+        font-size: 1.65rem;
+        font-weight: 700;
+      }
+      .filters {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        align-items: end;
+        margin-bottom: 18px;
+      }
+      .field label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        height: 36px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0 10px;
+        font-size: 0.85rem;
+        background: #ffffff;
+      }
+      .filter-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .table-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+      }
+      th, td {
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        background: #f1f5f9;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      tbody tr:hover {
+        background: #f8fafc;
+        cursor: pointer;
+      }
+      .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .badge--cat { background: #e0e7ff; color: #3730a3; }
+      .badge--action { background: #e2e8f0; color: #1e293b; }
+      .badge--unknown { background: var(--warn-bg); color: var(--warn-text); }
+      .badge--verified { background: var(--ok-bg); color: var(--ok-text); }
+      .badge--ooo { background: var(--danger-bg); color: var(--danger-text); }
+      .subtext {
+        display: block;
+        font-size: 0.76rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        background: #f8fafc;
+        font-size: 0.85rem;
+      }
+      dialog {
+        width: min(760px, 94vw);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0;
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3);
+      }
+      dialog::backdrop {
+        background: rgba(15, 23, 42, 0.55);
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .modal-body {
+        padding: 20px;
+        max-height: 75vh;
+        overflow-y: auto;
+      }
+      .kv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .kv-box {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 0.85rem;
+      }
+      .kv-box strong {
+        display: block;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 3px;
+      }
+      pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 12px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Shopify Centralized Master Logs</h1>
+        <p>Multi-store audit trail &bull; Stored in UTC &bull; Displayed in Asia/Kolkata (IST)</p>
+      </div>
+      <div class="auth-bar">
+        <select id="authMode" aria-label="Authentication header mode">
+          <option value="master">Master Admin Key (X-Master-Admin-Key)</option>
+          <option value="store">Tenant Store Key (X-Store-Key)</option>
+        </select>
+        <input id="apiKeyInput" type="password" placeholder="Enter Master Admin or Store API Key" autocomplete="off">
+        <button id="connectAuthBtn" type="button" class="btn-primary">Load Dashboard</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="statusBanner" class="banner info">
+        Enter your <code>X-Master-Admin-Key</code> (all stores) or tenant <code>X-Store-Key</code> (single store) above to query audit logs.
+      </div>
+
+      <section class="metrics" aria-label="Summary metrics">
+        <div class="metric-card"><div class="metric-card__label">Total Activities</div><div id="mTotal" class="metric-card__value">-</div></div>
+        <div class="metric-card"><div class="metric-card__label">Active Stores</div><div id="mStores" class="metric-card__value">-</div></div>
+        <div class="metric-card"><div class="metric-card__label">Unknown Actor Events</div><div id="mUnknown" class="metric-card__value">-</div></div>
+        <div class="metric-card"><div class="metric-card__label">Out-of-Order Events</div><div id="mOoo" class="metric-card__value">-</div></div>
+        <div class="metric-card"><div class="metric-card__label">Dead-Letter Deliveries</div><div id="mDead" class="metric-card__value">-</div></div>
+      </section>
+
+      <section class="filters" aria-label="Activity filters">
+        <div class="field">
+          <label for="fStore">Store</label>
+          <select id="fStore"><option value="">All accessible stores</option></select>
+        </div>
+        <div class="field">
+          <label for="fCategory">Category</label>
+          <select id="fCategory">
+            <option value="">All categories</option>
+            <option value="products">Products</option>
+            <option value="collections">Collections</option>
+            <option value="discounts">Discounts</option>
+            <option value="themes_and_code">Themes &amp; Code</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fAction">Action</label>
+          <select id="fAction">
+            <option value="">All actions</option>
+            <option value="created">Created</option>
+            <option value="updated">Updated</option>
+            <option value="deleted">Deleted</option>
+            <option value="published">Published</option>
+            <option value="deployed">Deployed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fActorType">Actor Type</label>
+          <select id="fActorType">
+            <option value="">All actor types</option>
+            <option value="unknown">Unknown</option>
+            <option value="human">Human</option>
+            <option value="app">App</option>
+            <option value="deployment_system">Deployment System</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fSearch">Search (Resource / ID)</label>
+          <input id="fSearch" type="search" placeholder="e.g. Sweater or 8001001">
+        </div>
+        <div class="filter-actions">
+          <button id="applyFiltersBtn" type="button" class="btn-primary">Apply</button>
+          <button id="exportCsvBtn" type="button" class="btn-secondary">Export CSV</button>
+          <button id="autoRefreshBtn" type="button" class="btn-secondary" aria-pressed="false">Auto-Refresh: Off</button>
+        </div>
+      </section>
+
+      <section class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Event Time (IST)</th>
+                <th>Store</th>
+                <th>Category &amp; Action</th>
+                <th>Resource &amp; Description</th>
+                <th>Actor Attribution</th>
+                <th>Source Surface</th>
+              </tr>
+            </thead>
+            <tbody id="activitiesBody">
+              <tr><td colspan="6" style="text-align:center;color:#64748b;padding:28px;">Authenticate above to inspect activities.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="paginationInfo">0 results</span>
+          <div style="display:flex;gap:8px;">
+            <button id="prevPageBtn" type="button" class="btn-secondary" disabled>Previous</button>
+            <button id="nextPageBtn" type="button" class="btn-secondary" disabled>Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="detailDialog" aria-labelledby="detailTitle">
+      <div class="modal-header">
+        <h2 id="detailTitle" style="margin:0;font-size:1.05rem;">Activity Detail</h2>
+        <button id="closeModalBtn" type="button" class="btn-secondary">Close</button>
+      </div>
+      <div id="detailBody" class="modal-body"></div>
+    </dialog>
+
+    <script>
+      (function () {
+        const state = {
+          authMode: sessionStorage.getItem('mpl_auth_mode') || 'master',
+          apiKey: sessionStorage.getItem('mpl_api_key') || '',
+          offset: 0,
+          limit: 20,
+          total: 0,
+          timer: null
+        };
+
+        const els = {
+          authMode: document.getElementById('authMode'),
+          apiKeyInput: document.getElementById('apiKeyInput'),
+          connectAuthBtn: document.getElementById('connectAuthBtn'),
+          statusBanner: document.getElementById('statusBanner'),
+          mTotal: document.getElementById('mTotal'),
+          mStores: document.getElementById('mStores'),
+          mUnknown: document.getElementById('mUnknown'),
+          mOoo: document.getElementById('mOoo'),
+          mDead: document.getElementById('mDead'),
+          fStore: document.getElementById('fStore'),
+          fCategory: document.getElementById('fCategory'),
+          fAction: document.getElementById('fAction'),
+          fActorType: document.getElementById('fActorType'),
+          fSearch: document.getElementById('fSearch'),
+          applyFiltersBtn: document.getElementById('applyFiltersBtn'),
+          exportCsvBtn: document.getElementById('exportCsvBtn'),
+          autoRefreshBtn: document.getElementById('autoRefreshBtn'),
+          activitiesBody: document.getElementById('activitiesBody'),
+          paginationInfo: document.getElementById('paginationInfo'),
+          prevPageBtn: document.getElementById('prevPageBtn'),
+          nextPageBtn: document.getElementById('nextPageBtn'),
+          detailDialog: document.getElementById('detailDialog'),
+          detailBody: document.getElementById('detailBody'),
+          closeModalBtn: document.getElementById('closeModalBtn')
+        };
+
+        els.authMode.value = state.authMode;
+        els.apiKeyInput.value = state.apiKey;
+
+        function esc(value) {
+          return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function setBanner(kind, message) {
+          if (!message) {
+            els.statusBanner.className = 'banner';
+            els.statusBanner.textContent = '';
+            return;
+          }
+          els.statusBanner.className = 'banner ' + kind;
+          els.statusBanner.textContent = message;
+        }
+
+        function authHeaders() {
+          if (!state.apiKey) return {};
+          return state.authMode === 'master'
+            ? { 'X-Master-Admin-Key': state.apiKey }
+            : { 'X-Store-Key': state.apiKey };
+        }
+
+        function buildQueryParams(includePagination) {
+          const params = new URLSearchParams();
+          if (els.fStore.value) params.set('storeId', els.fStore.value);
+          if (els.fCategory.value) params.set('category', els.fCategory.value);
+          if (els.fAction.value) params.set('action', els.fAction.value);
+          if (els.fActorType.value) params.set('actorType', els.fActorType.value);
+          if (els.fSearch.value.trim()) params.set('search', els.fSearch.value.trim());
+          if (includePagination) {
+            params.set('limit', String(state.limit));
+            params.set('offset', String(state.offset));
+          }
+          return params.toString();
+        }
+
+        async function apiFetch(url) {
+          const res = await fetch(url, { headers: authHeaders() });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error?.message || ('HTTP ' + res.status));
+          }
+          return res;
+        }
+
+        async function loadStores() {
+          const res = await apiFetch('/api/stores');
+          const json = await res.json();
+          const current = els.fStore.value;
+          els.fStore.innerHTML = '<option value="">All accessible stores</option>';
+          for (const store of json.data || []) {
+            const opt = document.createElement('option');
+            opt.value = store.id;
+            opt.textContent = `${store.storeName} (${store.shopDomain})`;
+            els.fStore.appendChild(opt);
+          }
+          if (current) els.fStore.value = current;
+        }
+
+        async function loadDashboard() {
+          if (!state.apiKey) return;
+          try {
+            const qsSummary = buildQueryParams(false);
+            const qsList = buildQueryParams(true);
+
+            const [sumRes, listRes] = await Promise.all([
+              apiFetch('/api/activities/summary' + (qsSummary ? '?' + qsSummary : '')),
+              apiFetch('/api/activities' + (qsList ? '?' + qsList : ''))
+            ]);
+            const summary = (await sumRes.json()).data;
+            const listData = await listRes.json();
+
+            els.mTotal.textContent = summary.totalEvents;
+            els.mStores.textContent = summary.activeStores;
+            els.mUnknown.textContent = summary.unknownActorEvents;
+            els.mOoo.textContent = summary.outOfOrderEvents;
+            els.mDead.textContent = summary.deadLetterDeliveries;
+
+            state.total = listData.pagination.total;
+            renderRows(listData.data || []);
+
+            const start = state.total === 0 ? 0 : state.offset + 1;
+            const end = state.offset + (listData.data || []).length;
+            els.paginationInfo.textContent = `Showing ${start}-${end} of ${state.total} activities`;
+            els.prevPageBtn.disabled = state.offset <= 0;
+            els.nextPageBtn.disabled = !listData.pagination.hasMore;
+            setBanner('', '');
+          } catch (err) {
+            setBanner('error', err.message);
+          }
+        }
+
+        function renderRows(items) {
+          if (items.length === 0) {
+            els.activitiesBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:28px;">No matching activities found.</td></tr>';
+            return;
+          }
+          els.activitiesBody.innerHTML = items.map((item) => {
+            const actorBadge = item.attributionStatus === 'unknown'
+              ? `<span class="badge badge--unknown">${esc(item.actorName)}</span>`
+              : `<span class="badge badge--verified">${esc(item.actorName)}</span><span class="subtext">Type: ${esc(item.actorType)}</span>`;
+
+            const oooTag = item.isOutOfOrder
+              ? '<span class="badge badge--ooo" style="margin-top:4px;">Out-of-order</span>'
+              : '';
+
+            return `<tr data-id="${esc(item.id)}">
+              <td>
+                <strong>${esc(item.eventTimestampIst)}</strong>
+                <span class="subtext">UTC: ${esc(item.eventTimestampUtc)}</span>
+                <span class="subtext">Delay: ${esc(item.ingestionDelayMs)} ms</span>
+                ${oooTag}
+              </td>
+              <td>
+                <strong>${esc(item.storeName || '')}</strong>
+                <span class="subtext">${esc(item.shopDomain || '')}</span>
+              </td>
+              <td>
+                <span class="badge badge--cat">${esc(item.category)}</span>
+                <span class="badge badge--action">${esc(item.action)}</span>
+              </td>
+              <td>
+                <strong>${esc(item.resourceName || item.resourceId)}</strong>
+                <span class="subtext">${esc(item.description)}</span>
+                <span class="subtext">Diff: ${esc(item.diffStatus)}</span>
+              </td>
+              <td>${actorBadge}</td>
+              <td><code>${esc(item.sourceSurface)}</code></td>
+            </tr>`;
+          }).join('');
+
+          els.activitiesBody.querySelectorAll('tr[data-id]').forEach((row) => {
+            row.addEventListener('click', () => openDetail(row.dataset.id));
+          });
+        }
+
+        async function openDetail(id) {
+          try {
+            const res = await apiFetch('/api/activities/' + encodeURIComponent(id));
+            const item = (await res.json()).data;
+
+            let diffHtml = '';
+            if (item.diffStatus === 'available' && item.changedFields.length > 0) {
+              const rows = item.changedFields.map((field) => `<tr>
+                <td><strong>${esc(field)}</strong></td>
+                <td><code>${esc(JSON.stringify(item.previousValues?.[field]))}</code></td>
+                <td><code>${esc(JSON.stringify(item.updatedValues?.[field]))}</code></td>
+              </tr>`).join('');
+              diffHtml = `<h3>Changed Fields</h3><table><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>`;
+            } else {
+              diffHtml = `<p class="banner info" style="display:block;">${esc(item.diffNote || 'No field changes recorded.')}</p>
+                <pre>${esc(JSON.stringify({ previousValues: item.previousValues, updatedValues: item.updatedValues }, null, 2))}</pre>`;
+            }
+
+            els.detailBody.innerHTML = `
+              <div class="kv-grid">
+                <div class="kv-box"><strong>Store</strong>${esc(item.storeName)} (${esc(item.shopDomain)})</div>
+                <div class="kv-box"><strong>Category / Action</strong>${esc(item.category)} / ${esc(item.action)}</div>
+                <div class="kv-box"><strong>Event Time (IST)</strong>${esc(item.eventTimestampIst)}<span class="subtext">${esc(item.eventTimestampUtc)}</span></div>
+                <div class="kv-box"><strong>Ingested Time (IST)</strong>${esc(item.receivedAtIst)}<span class="subtext">Delay: ${esc(item.ingestionDelayMs)} ms</span></div>
+                <div class="kv-box"><strong>Actor Attribution</strong>${esc(item.actorName)} (${esc(item.actorType)})${item.attributionNote ? `<span class="subtext">${esc(item.attributionNote)}</span>` : ''}</div>
+                <div class="kv-box"><strong>Source Event ID</strong><code>${esc(item.sourceEventId)}</code></div>
+              </div>
+              ${diffHtml}
+            `;
+            els.detailDialog.showModal();
+          } catch (err) {
+            setBanner('error', err.message);
+          }
+        }
+
+        els.connectAuthBtn.addEventListener('click', async () => {
+          state.authMode = els.authMode.value;
+          state.apiKey = els.apiKeyInput.value.trim();
+          state.offset = 0;
+          sessionStorage.setItem('mpl_auth_mode', state.authMode);
+          sessionStorage.setItem('mpl_api_key', state.apiKey);
+          if (!state.apiKey) {
+            setBanner('error', 'Please enter a valid Master Admin Key or Store Key.');
+            return;
+          }
+          try {
+            await loadStores();
+            await loadDashboard();
+          } catch (err) {
+            setBanner('error', err.message);
+          }
+        });
+
+        els.applyFiltersBtn.addEventListener('click', () => {
+          state.offset = 0;
+          loadDashboard();
+        });
+
+        els.prevPageBtn.addEventListener('click', () => {
+          state.offset = Math.max(0, state.offset - state.limit);
+          loadDashboard();
+        });
+
+        els.nextPageBtn.addEventListener('click', () => {
+          state.offset += state.limit;
+          loadDashboard();
+        });
+
+        els.exportCsvBtn.addEventListener('click', async () => {
+          if (!state.apiKey) {
+            setBanner('error', 'Authenticate before exporting CSV.');
+            return;
+          }
+          try {
+            const qs = buildQueryParams(false);
+            const res = await apiFetch('/api/activities/export' + (qs ? '?' + qs : ''));
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'shopify-master-logs.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          } catch (err) {
+            setBanner('error', err.message);
+          }
+        });
+
+        els.autoRefreshBtn.addEventListener('click', () => {
+          if (state.timer) {
+            clearInterval(state.timer);
+            state.timer = null;
+            els.autoRefreshBtn.textContent = 'Auto-Refresh: Off';
+            els.autoRefreshBtn.setAttribute('aria-pressed', 'false');
+          } else {
+            state.timer = setInterval(loadDashboard, 5000);
+            els.autoRefreshBtn.textContent = 'Auto-Refresh: On (5s)';
+            els.autoRefreshBtn.setAttribute('aria-pressed', 'true');
+          }
+        });
+
+        els.closeModalBtn.addEventListener('click', () => els.detailDialog.close());
+
+        if (state.apiKey) {
+          loadStores().then(loadDashboard).catch((err) => setBanner('error', err.message));
+        }
+      })();
+    </script>
+  </body>
+</html>

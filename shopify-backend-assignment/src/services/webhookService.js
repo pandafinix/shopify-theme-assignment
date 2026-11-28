@@ -1,112 +1,116 @@
-const logger = require('../utils/logger');
+const crypto = require('node:crypto');
 
-class WebhookService {
-  constructor() {
-    // In-memory set for idempotency check with expiration
-    this.processedWebhookIds = new Map();
-    // Audit log of received webhook events
-    this.recordedEvents = [];
-    this.maxRecordedEvents = 1000;
-  }
-
-  /**
-   * Checks if webhook delivery has already been processed (Idempotency)
-   */
-  isDuplicate(webhookId) {
-    if (!webhookId) return false;
-    const existing = this.processedWebhookIds.get(webhookId);
-    if (!existing) return false;
-
-    // Treat as duplicate if processed within 24 hours
-    const ageMs = Date.now() - existing.timestamp;
-    if (ageMs < 24 * 60 * 60 * 1000) {
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Mark webhook as processed
-   */
-  markProcessed(webhookId, meta = {}) {
-    if (webhookId) {
-      this.processedWebhookIds.set(webhookId, {
-        timestamp: Date.now(),
-        ...meta
-      });
-    }
-
-    // Clean up older records periodically
-    if (this.processedWebhookIds.size > 5000) {
-      const now = Date.now();
-      for (const [id, data] of this.processedWebhookIds.entries()) {
-        if (now - data.timestamp > 24 * 60 * 60 * 1000) {
-          this.processedWebhookIds.delete(id);
-        }
-      }
-    }
-  }
-
-  /**
-   * Process and record a product update webhook event
-   */
-  async processProductUpdate(payload, headers) {
-    const webhookId = headers['x-shopify-webhook-id'] || `auto-${Date.now()}-${Math.random()}`;
-    const topic = headers['x-shopify-topic'] || 'products/update';
-    const shopDomain = headers['x-shopify-shop-domain'] || 'unknown-shop';
-    const triggeredAt = headers['x-shopify-triggered-at'] || new Date().toISOString();
-
-    if (this.isDuplicate(webhookId)) {
-      logger.warn(`Duplicate webhook delivery detected and safely ignored: ${webhookId}`);
-      return {
-        status: 'duplicate_ignored',
-        webhookId,
-        message: 'Delivery already processed'
-      };
-    }
-
-    // Validate payload fields
-    if (!payload || !payload.id) {
-      throw new Error('Invalid webhook payload: Missing product id');
-    }
-
-    const eventRecord = {
-      id: `evt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      webhookId,
+function createWebhookService({ db }) {
+  const insertStmt = db.prepare(`
+    INSERT OR IGNORE INTO webhook_events (
+      webhook_id,
       topic,
-      shopDomain,
-      resourceType: 'Product',
-      resourceId: payload.id,
-      productTitle: payload.title,
-      vendor: payload.vendor,
-      status: payload.status,
-      variantsCount: payload.variants?.length || 0,
-      triggeredAt,
-      receivedAt: new Date().toISOString(),
-      processingStatus: 'SUCCESS'
-    };
+      shop_domain,
+      product_id,
+      product_title,
+      status,
+      api_version,
+      payload_json,
+      event_timestamp_utc,
+      received_at_utc
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
 
-    this.recordedEvents.unshift(eventRecord);
-    if (this.recordedEvents.length > this.maxRecordedEvents) {
-      this.recordedEvents.pop();
+  const selectByWebhookIdStmt = db.prepare(`
+    SELECT
+      id,
+      webhook_id AS webhookId,
+      topic,
+      shop_domain AS shopDomain,
+      product_id AS productId,
+      product_title AS productTitle,
+      status,
+      api_version AS apiVersion,
+      event_timestamp_utc AS eventTimestampUtc,
+      received_at_utc AS receivedAtUtc
+    FROM webhook_events
+    WHERE webhook_id = ?
+  `);
+
+  function recordProductUpdate({ webhookId, topic, shopDomain, apiVersion, payload, rawBuffer }) {
+    const resolvedWebhookId =
+      (webhookId && String(webhookId).trim()) ||
+      `sha256-${crypto.createHash('sha256').update(rawBuffer).digest('hex')}`;
+
+    const productId = String(payload.admin_graphql_api_id || payload.id);
+    const productTitle = payload.title ? String(payload.title) : null;
+    const status = payload.status ? String(payload.status) : null;
+    const eventTimestampUtc = payload.updated_at ? new Date(payload.updated_at).toISOString() : null;
+    const receivedAtUtc = new Date().toISOString();
+
+    const result = insertStmt.run(
+      resolvedWebhookId,
+      topic || 'products/update',
+      shopDomain || 'unknown',
+      productId,
+      productTitle,
+      status,
+      apiVersion || null,
+      JSON.stringify(payload),
+      eventTimestampUtc,
+      receivedAtUtc
+    );
+
+    const event = selectByWebhookIdStmt.get(resolvedWebhookId);
+    return {
+      duplicate: result.changes === 0,
+      event
+    };
+  }
+
+  function listEvents({ limit = 50, productId } = {}) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+    if (productId) {
+      const stmt = db.prepare(`
+        SELECT
+          id,
+          webhook_id AS webhookId,
+          topic,
+          shop_domain AS shopDomain,
+          product_id AS productId,
+          product_title AS productTitle,
+          status,
+          api_version AS apiVersion,
+          event_timestamp_utc AS eventTimestampUtc,
+          received_at_utc AS receivedAtUtc
+        FROM webhook_events
+        WHERE product_id = ?
+        ORDER BY id DESC
+        LIMIT ?
+      `);
+      return stmt.all(String(productId), safeLimit);
     }
 
-    this.markProcessed(webhookId, { resourceId: payload.id });
-
-    logger.info(`Webhook event processed and recorded: ${eventRecord.id}`, {
-      resourceId: payload.id,
-      title: payload.title
-    });
-
-    return {
-      status: 'processed',
-      event: eventRecord
-    };
+    const stmt = db.prepare(`
+      SELECT
+        id,
+        webhook_id AS webhookId,
+        topic,
+        shop_domain AS shopDomain,
+        product_id AS productId,
+        product_title AS productTitle,
+        status,
+        api_version AS apiVersion,
+        event_timestamp_utc AS eventTimestampUtc,
+        received_at_utc AS receivedAtUtc
+      FROM webhook_events
+      ORDER BY id DESC
+      LIMIT ?
+    `);
+    return stmt.all(safeLimit);
   }
 
-  getRecordedEvents(limit = 50) {
-    return this.recordedEvents.slice(0, limit);
-  }
+  return {
+    recordProductUpdate,
+    listEvents
+  };
 }
 
-module.exports = new WebhookService();
+module.exports = {
+  createWebhookService
+};

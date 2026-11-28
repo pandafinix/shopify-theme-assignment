@@ -1,13 +1,24 @@
 {
   "name": "shopify-theme-assignment",
-  "version": "1.0.0",
-  "description": "Shopify Reusable Multipurpose Listing Theme Section (Part 1)",
+  "version": "2.0.0",
+  "description": "Part 1: Reusable Shopify OS 2.0 Multipurpose Listing Theme Section",
   "main": "preview/preview-server.js",
   "scripts": {
     "start": "node preview/preview-server.js",
-    "test": "node test/validate-liquid.js"
+    "lint:theme": "node test/run-theme-check.js",
+    "test": "node --test test/part1.test.js"
   },
-  "keywords": ["shopify", "liquid", "theme-section", "responsive-slider"],
+  "keywords": [
+    "shopify",
+    "liquid",
+    "online-store-2.0",
+    "theme-section",
+    "responsive-slider"
+  ],
   "author": "pandafinix",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@shopify/theme-check-node": "^4.0.2",
+    "jsdom": "^31.0.1"
+  }
 }

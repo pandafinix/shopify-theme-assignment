@@ -1,9 +1,9 @@
 [
   {
     "name": "theme_info",
-    "theme_name": "Multipurpose Theme",
-    "theme_author": "Candidate Assessment",
-    "theme_version": "1.0.0",
+    "theme_name": "Multipurpose Listing Reference Theme",
+    "theme_author": "pandafinix",
+    "theme_version": "2.0.0",
     "theme_documentation_url": "https://github.com/pandafinix/shopify-theme-assignment",
     "theme_support_url": "https://github.com/pandafinix/shopify-theme-assignment"
   },
@@ -12,9 +12,9 @@
     "settings": [
       {
         "type": "color",
-        "id": "primary_color",
-        "label": "Primary Brand Color",
-        "default": "#2563eb"
+        "id": "primary_accent",
+        "label": "Default Accent Color",
+        "default": "#1d4ed8"
       }
     ]
   }

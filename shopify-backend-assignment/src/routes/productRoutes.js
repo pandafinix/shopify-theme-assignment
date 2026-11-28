@@ -1,105 +1,67 @@
 const express = require('express');
-const productService = require('../services/productService');
+const crypto = require('node:crypto');
 const {
-  validateCreateProduct,
-  validateUpdateProduct
+  validateListProductsQuery,
+  validateCreateProductBody,
+  validateUpdateProductBody
 } = require('../middleware/requestValidator');
-const logger = require('../utils/logger');
 
-const router = express.Router();
+function createProductRouter({ productService }) {
+  const router = express.Router();
 
-/**
- * GET /api/products
- * Fetch products through GraphQL Admin API.
- * Supports cursor pagination (?first=10&after=cursor) and status filtering (?status=ACTIVE)
- */
-router.get('/', async (req, res, next) => {
-  try {
-    const { first, after, last, before, status, query } = req.query;
-
-    const data = await productService.getProducts({
-      first: first || 10,
-      after,
-      last,
-      before,
-      status,
-      query
-    });
-
-    res.json({
-      success: true,
-      data: data.products,
-      pageInfo: data.pageInfo,
-      meta: {
-        count: data.products.length,
-        statusFilter: status || 'ALL'
-      }
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-/**
- * GET /api/products/:id
- * Retrieve a specific product by ID
- */
-router.get('/:id', async (req, res, next) => {
-  try {
-    const product = await productService.getProductById(req.params.id);
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        error: 'Not Found',
-        message: `Product with ID ${req.params.id} was not found`
+  router.get('/', validateListProductsQuery, async (req, res, next) => {
+    try {
+      const result = await productService.listProducts(req.validatedQuery);
+      res.status(200).json({
+        data: result.products,
+        pageInfo: result.pageInfo
       });
+    } catch (err) {
+      next(err);
     }
+  });
 
-    res.json({
-      success: true,
-      data: product
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+  router.get('/:id', async (req, res, next) => {
+    try {
+      const product = await productService.getProduct(req.params.id);
+      res.status(200).json({ data: product });
+    } catch (err) {
+      next(err);
+    }
+  });
 
-/**
- * POST /api/products
- * Create a product with title, description, vendor, productType, tags, and optional initial inventory.
- */
-router.post('/', validateCreateProduct, async (req, res, next) => {
-  try {
-    const product = await productService.createProduct(req.body);
+  router.post('/', validateCreateProductBody, async (req, res, next) => {
+    try {
+      const idempotencyKey = req.get('Idempotency-Key') || crypto.randomUUID();
+      const result = await productService.createProduct(req.body, idempotencyKey);
+      res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
 
-    res.status(201).json({
-      success: true,
-      message: 'Product created successfully',
-      data: product
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+  router.put('/:id', validateUpdateProductBody, async (req, res, next) => {
+    try {
+      const idempotencyKey = req.get('Idempotency-Key') || crypto.randomUUID();
+      const result = await productService.updateProduct(req.params.id, req.body, idempotencyKey);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
 
-/**
- * PUT /api/products/:id
- * Update supported product fields, variant pricing, and inventory quantities.
- */
-router.put('/:id', validateUpdateProduct, async (req, res, next) => {
-  try {
-    const result = await productService.updateProduct(req.params.id, req.body);
+  router.delete('/:id', async (req, res, next) => {
+    try {
+      const result = await productService.deleteProduct(req.params.id);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
 
-    res.json({
-      success: true,
-      message: 'Product updated successfully',
-      data: result.product,
-      updatedVariants: result.updatedVariants,
-      inventoryAdjustment: result.inventoryResult
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+  return router;
+}
 
-module.exports = router;
+module.exports = {
+  createProductRouter
+};

@@ -1,255 +1,333 @@
-const shopifyClient = require('./shopifyClient');
-const inventoryService = require('./inventoryService');
-const {
-  GET_PRODUCTS_QUERY,
-  GET_PRODUCT_BY_ID_QUERY
-} = require('../graphql/queries');
+const crypto = require('node:crypto');
+const { GET_PRODUCTS_QUERY, GET_PRODUCT_BY_ID_QUERY } = require('../graphql/queries');
 const {
   PRODUCT_CREATE_MUTATION,
   PRODUCT_UPDATE_MUTATION,
-  PRODUCT_VARIANTS_BULK_UPDATE_MUTATION
+  PRODUCT_VARIANTS_BULK_UPDATE_MUTATION,
+  PRODUCT_DELETE_MUTATION
 } = require('../graphql/mutations');
-const logger = require('../utils/logger');
+const { NotFoundError, UnprocessableEntityError } = require('../utils/errors');
 
-class ProductService {
-  /**
-   * Normalize an ID to a Shopify GID if it is numeric
-   */
-  normalizeGid(id, type = 'Product') {
-    if (!id) return id;
-    if (String(id).startsWith('gid://shopify/')) return String(id);
-    return `gid://shopify/${type}/${id}`;
-  }
+function toProductGid(id) {
+  const str = String(id).trim();
+  return str.startsWith('gid://') ? str : `gid://shopify/Product/${str}`;
+}
 
-  /**
-   * Fetch paginated products with optional status filter
-   */
-  async getProducts({ first = 10, after, last, before, status, query }) {
-    let queryFilterParts = [];
+function toVariantGid(id) {
+  const str = String(id).trim();
+  return str.startsWith('gid://') ? str : `gid://shopify/ProductVariant/${str}`;
+}
+
+function normalizeProduct(node) {
+  if (!node) return null;
+  const variants = (node.variants?.edges || []).map((edge) => {
+    const v = edge.node;
+    return {
+      id: v.id,
+      title: v.title,
+      price: v.price,
+      compareAtPrice: v.compareAtPrice ?? null,
+      sku: v.sku ?? null,
+      inventoryQuantity: v.inventoryQuantity ?? null,
+      inventoryItem: v.inventoryItem || null
+    };
+  });
+
+  return {
+    id: node.id,
+    title: node.title,
+    handle: node.handle || null,
+    description: node.description ?? null,
+    descriptionHtml: node.descriptionHtml ?? null,
+    status: node.status,
+    vendor: node.vendor ?? null,
+    productType: node.productType ?? null,
+    tags: Array.isArray(node.tags) ? node.tags : [],
+    totalInventory: node.totalInventory ?? null,
+    createdAt: node.createdAt || null,
+    updatedAt: node.updatedAt || null,
+    variants
+  };
+}
+
+function createProductService({ shopifyClient, inventoryService }) {
+  async function listProducts({ first, after, last, before, status, search }) {
+    const queryParts = [];
     if (status) {
-      queryFilterParts.push(`status:${status.toUpperCase()}`);
+      queryParts.push(`status:${status.toUpperCase()}`);
     }
-    if (query) {
-      queryFilterParts.push(query);
+    if (search) {
+      queryParts.push(search.trim());
     }
 
     const variables = {
-      first: first ? parseInt(first, 10) : undefined,
-      after: after || undefined,
-      last: last ? parseInt(last, 10) : undefined,
-      before: before || undefined,
-      query: queryFilterParts.length > 0 ? queryFilterParts.join(' AND ') : undefined
+      query: queryParts.length > 0 ? queryParts.join(' ') : null
     };
 
-    logger.info('Fetching products with variables', variables);
-    const result = await shopifyClient.request(GET_PRODUCTS_QUERY, variables);
-
-    if (result.errors && result.errors.length > 0) {
-      throw new Error(`Shopify GraphQL error: ${result.errors[0].message}`);
+    if (last !== undefined) {
+      variables.last = last;
+      if (before) variables.before = before;
+    } else {
+      variables.first = first ?? 10;
+      if (after) variables.after = after;
     }
 
-    const productsData = result.data?.products;
-    if (!productsData) {
-      return { products: [], pageInfo: { hasNextPage: false, hasPreviousPage: false } };
-    }
+    const res = await shopifyClient.request(GET_PRODUCTS_QUERY, variables);
+    const conn = res.data?.products;
 
-    const formattedProducts = productsData.edges.map(edge => {
-      const node = edge.node;
-      return {
-        cursor: edge.cursor,
-        id: node.id,
-        numericId: node.id.split('/').pop(),
-        title: node.title,
-        description: node.description,
-        status: node.status,
-        vendor: node.vendor,
-        productType: node.productType,
-        tags: node.tags,
-        createdAt: node.createdAt,
-        updatedAt: node.updatedAt,
-        variants: (node.variants?.edges || []).map(vEdge => ({
-          id: vEdge.node.id,
-          numericId: vEdge.node.id.split('/').pop(),
-          title: vEdge.node.title,
-          price: vEdge.node.price,
-          compareAtPrice: vEdge.node.compareAtPrice,
-          sku: vEdge.node.sku,
-          inventoryQuantity: vEdge.node.inventoryQuantity,
-          inventoryItemId: vEdge.node.inventoryItem?.id
-        }))
-      };
-    });
+    const products = (conn?.edges || []).map((edge) => ({
+      cursor: edge.cursor,
+      ...normalizeProduct(edge.node)
+    }));
 
     return {
-      products: formattedProducts,
-      pageInfo: productsData.pageInfo
+      products,
+      pageInfo: conn?.pageInfo || {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor: null
+      }
     };
   }
 
-  /**
-   * Get single product by ID
-   */
-  async getProductById(id) {
-    const gid = this.normalizeGid(id, 'Product');
-    const result = await shopifyClient.request(GET_PRODUCT_BY_ID_QUERY, { id: gid });
-
-    if (result.errors && result.errors.length > 0) {
-      throw new Error(`Shopify GraphQL error: ${result.errors[0].message}`);
+  async function getProduct(id) {
+    const gid = toProductGid(id);
+    const res = await shopifyClient.request(GET_PRODUCT_BY_ID_QUERY, { id: gid });
+    const product = res.data?.product;
+    if (!product) {
+      throw new NotFoundError(`Product ${gid} not found`);
     }
-
-    const node = result.data?.product;
-    if (!node) return null;
-
-    return {
-      id: node.id,
-      numericId: node.id.split('/').pop(),
-      title: node.title,
-      description: node.description,
-      descriptionHtml: node.descriptionHtml,
-      status: node.status,
-      vendor: node.vendor,
-      productType: node.productType,
-      tags: node.tags,
-      createdAt: node.createdAt,
-      updatedAt: node.updatedAt,
-      variants: (node.variants?.edges || []).map(vEdge => ({
-        id: vEdge.node.id,
-        numericId: vEdge.node.id.split('/').pop(),
-        title: vEdge.node.title,
-        price: vEdge.node.price,
-        compareAtPrice: vEdge.node.compareAtPrice,
-        sku: vEdge.node.sku,
-        inventoryQuantity: vEdge.node.inventoryQuantity,
-        inventoryItemId: vEdge.node.inventoryItem?.id
-      }))
-    };
+    return normalizeProduct(product);
   }
 
-  /**
-   * Create a new product
-   */
-  async createProduct({ title, description, descriptionHtml, vendor, productType, tags, status = 'ACTIVE', variants = [], initialInventory }) {
+  async function createProduct(payload, idempotencyKey = crypto.randomUUID()) {
     const productInput = {
-      title,
-      descriptionHtml: descriptionHtml || (description ? `<p>${description}</p>` : ''),
-      vendor,
-      productType,
-      status: status.toUpperCase(),
-      tags: Array.isArray(tags) ? tags : (tags ? tags.split(',').map(t => t.trim()) : [])
+      title: payload.title.trim()
     };
+    if (payload.descriptionHtml !== undefined) {
+      productInput.descriptionHtml = payload.descriptionHtml;
+    } else if (payload.description !== undefined) {
+      productInput.descriptionHtml = payload.description;
+    }
+    if (payload.vendor !== undefined) productInput.vendor = payload.vendor;
+    if (payload.productType !== undefined) productInput.productType = payload.productType;
+    if (payload.status !== undefined) productInput.status = payload.status.toUpperCase();
+    if (Array.isArray(payload.tags)) productInput.tags = payload.tags;
 
-    logger.info('Creating product via productCreate', { title, vendor, status });
-    const result = await shopifyClient.request(PRODUCT_CREATE_MUTATION, { input: productInput });
-
-    const userErrors = result.data?.productCreate?.userErrors || [];
-    if (userErrors.length > 0) {
-      const errorMsg = userErrors.map(e => `${e.field?.join('.')}: ${e.message}`).join(', ');
-      throw new Error(`Product creation failed: ${errorMsg}`);
+    const createRes = await shopifyClient.request(PRODUCT_CREATE_MUTATION, {
+      product: productInput
+    });
+    const createPayload = createRes.data?.productCreate;
+    if (createPayload?.userErrors?.length > 0) {
+      throw new UnprocessableEntityError('Shopify productCreate rejected input', createPayload.userErrors);
     }
 
-    const createdProduct = result.data?.productCreate?.product;
+    let createdProduct = normalizeProduct(createPayload?.product);
+    const defaultVariant = createdProduct?.variants?.[0];
 
-    // Handle initial inventory if requested
-    if (initialInventory && createdProduct?.variants?.edges?.length > 0) {
-      const firstVariant = createdProduct.variants.edges[0].node;
-      const invItemId = firstVariant.inventoryItem?.id;
-      if (invItemId) {
-        try {
-          await inventoryService.setQuantity({
-            inventoryItemId: invItemId,
-            locationId: initialInventory.locationId,
-            quantity: initialInventory.quantity || 0,
-            reason: 'correction'
-          });
-        } catch (invErr) {
-          logger.warn('Product created, but setting initial inventory failed', { error: invErr.message });
-        }
+    // Configure variant price / compareAtPrice / SKU if supplied
+    if (payload.variant && defaultVariant) {
+      const variantUpdate = { id: defaultVariant.id };
+      if (payload.variant.price !== undefined) {
+        variantUpdate.price = String(payload.variant.price);
+      }
+      if (payload.variant.compareAtPrice !== undefined) {
+        variantUpdate.compareAtPrice =
+          payload.variant.compareAtPrice === null ? null : String(payload.variant.compareAtPrice);
+      }
+      if (payload.variant.sku !== undefined) {
+        variantUpdate.inventoryItem = { sku: String(payload.variant.sku), tracked: true };
+      } else if (payload.inventory) {
+        variantUpdate.inventoryItem = { tracked: true };
+      }
+
+      const varRes = await shopifyClient.request(PRODUCT_VARIANTS_BULK_UPDATE_MUTATION, {
+        productId: createdProduct.id,
+        variants: [variantUpdate]
+      });
+      const varErrors = varRes.data?.productVariantsBulkUpdate?.userErrors || [];
+      if (varErrors.length > 0) {
+        throw new UnprocessableEntityError('Shopify productVariantsBulkUpdate rejected variant input', varErrors);
+      }
+
+      const updatedVariants = varRes.data?.productVariantsBulkUpdate?.productVariants;
+      if (Array.isArray(updatedVariants) && updatedVariants.length > 0) {
+        createdProduct = { ...createdProduct, variants: updatedVariants };
       }
     }
 
-    return createdProduct;
+    let inventoryResult = null;
+    if (payload.inventory && payload.inventory.quantity !== undefined) {
+      const targetInventoryItemId =
+        payload.inventory.inventoryItemId || createdProduct?.variants?.[0]?.inventoryItem?.id;
+
+      if (!targetInventoryItemId) {
+        throw new UnprocessableEntityError(
+          'Unable to resolve inventoryItemId for initial inventory setup'
+        );
+      }
+
+      inventoryResult = await inventoryService.setQuantity({
+        inventoryItemId: targetInventoryItemId,
+        locationId: payload.inventory.locationId,
+        quantity: payload.inventory.quantity,
+        reason: payload.inventory.reason || 'correction',
+        idempotencyKey
+      });
+    }
+
+    return {
+      product: createdProduct,
+      inventory: inventoryResult
+    };
   }
 
-  /**
-   * Update product fields, variant pricing, and inventory
-   */
-  async updateProduct(id, updatePayload) {
-    const gid = this.normalizeGid(id, 'Product');
+  async function updateProduct(id, payload, idempotencyKey = crypto.randomUUID()) {
+    const productGid = toProductGid(id);
+    let updatedProduct = null;
 
-    const {
-      title,
-      description,
-      descriptionHtml,
-      vendor,
-      productType,
-      status,
-      tags,
-      variants,
-      inventory
-    } = updatePayload;
+    const hasProductFields =
+      payload.title !== undefined ||
+      payload.description !== undefined ||
+      payload.descriptionHtml !== undefined ||
+      payload.vendor !== undefined ||
+      payload.productType !== undefined ||
+      payload.status !== undefined ||
+      payload.tags !== undefined;
 
-    const input = { id: gid };
-    if (title !== undefined) input.title = title;
-    if (descriptionHtml !== undefined) input.descriptionHtml = descriptionHtml;
-    else if (description !== undefined) input.descriptionHtml = `<p>${description}</p>`;
-    if (vendor !== undefined) input.vendor = vendor;
-    if (productType !== undefined) input.productType = productType;
-    if (status !== undefined) input.status = status.toUpperCase();
-    if (tags !== undefined) {
-      input.tags = Array.isArray(tags) ? tags : tags.split(',').map(t => t.trim());
+    if (hasProductFields) {
+      const productInput = { id: productGid };
+      if (payload.title !== undefined) productInput.title = payload.title.trim();
+      if (payload.descriptionHtml !== undefined) {
+        productInput.descriptionHtml = payload.descriptionHtml;
+      } else if (payload.description !== undefined) {
+        productInput.descriptionHtml = payload.description;
+      }
+      if (payload.vendor !== undefined) productInput.vendor = payload.vendor;
+      if (payload.productType !== undefined) productInput.productType = payload.productType;
+      if (payload.status !== undefined) productInput.status = payload.status.toUpperCase();
+      if (Array.isArray(payload.tags)) productInput.tags = payload.tags;
+
+      const updateRes = await shopifyClient.request(PRODUCT_UPDATE_MUTATION, {
+        product: productInput
+      });
+      const updatePayload = updateRes.data?.productUpdate;
+      if (updatePayload?.userErrors?.length > 0) {
+        throw new UnprocessableEntityError('Shopify productUpdate rejected input', updatePayload.userErrors);
+      }
+      if (!updatePayload?.product) {
+        throw new NotFoundError(`Product ${productGid} not found`);
+      }
+      updatedProduct = normalizeProduct(updatePayload.product);
     }
 
-    logger.info('Updating product via productUpdate', { id: gid });
-    const result = await shopifyClient.request(PRODUCT_UPDATE_MUTATION, { input });
+    let updatedVariants = null;
+    if (Array.isArray(payload.variants) && payload.variants.length > 0) {
+      const variantInputs = payload.variants.map((v) => {
+        const entry = { id: toVariantGid(v.id) };
+        if (v.price !== undefined) entry.price = String(v.price);
+        if (v.compareAtPrice !== undefined) {
+          entry.compareAtPrice = v.compareAtPrice === null ? null : String(v.compareAtPrice);
+        }
+        if (v.sku !== undefined) {
+          entry.inventoryItem = { sku: String(v.sku) };
+        }
+        return entry;
+      });
 
-    const userErrors = result.data?.productUpdate?.userErrors || [];
-    if (userErrors.length > 0) {
-      const errorMsg = userErrors.map(e => `${e.field?.join('.')}: ${e.message}`).join(', ');
-      throw new Error(`Product update failed: ${errorMsg}`);
-    }
-
-    const updatedProduct = result.data?.productUpdate?.product;
-
-    // Update variant pricing if provided
-    let updatedVariants = [];
-    if (Array.isArray(variants) && variants.length > 0) {
-      const variantInputs = variants.map(v => ({
-        id: this.normalizeGid(v.id, 'ProductVariant'),
-        price: v.price ? String(v.price) : undefined,
-        compareAtPrice: v.compareAtPrice !== undefined ? (v.compareAtPrice ? String(v.compareAtPrice) : null) : undefined,
-        sku: v.sku
-      }));
-
-      const vResult = await shopifyClient.request(PRODUCT_VARIANTS_BULK_UPDATE_MUTATION, {
-        productId: gid,
+      const varRes = await shopifyClient.request(PRODUCT_VARIANTS_BULK_UPDATE_MUTATION, {
+        productId: productGid,
         variants: variantInputs
       });
-
-      const vErrors = vResult.data?.productVariantsBulkUpdate?.userErrors || [];
-      if (vErrors.length > 0) {
-        logger.warn('Variant pricing update had user errors', { errors: vErrors });
+      const varErrors = varRes.data?.productVariantsBulkUpdate?.userErrors || [];
+      if (varErrors.length > 0) {
+        throw new UnprocessableEntityError('Shopify productVariantsBulkUpdate failed', varErrors);
       }
-      updatedVariants = vResult.data?.productVariantsBulkUpdate?.productVariants || [];
+      updatedVariants = varRes.data?.productVariantsBulkUpdate?.productVariants || [];
     }
 
-    // Update inventory quantity through appropriate inventory APIs
     let inventoryResult = null;
-    if (inventory && inventory.inventoryItemId) {
-      const inventoryItemId = this.normalizeGid(inventory.inventoryItemId, 'InventoryItem');
-      inventoryResult = await inventoryService.setQuantity({
-        inventoryItemId,
-        locationId: inventory.locationId ? this.normalizeGid(inventory.locationId, 'Location') : undefined,
-        quantity: inventory.quantity,
-        reason: inventory.reason || 'correction'
-      });
+    if (payload.inventory) {
+      let targetInventoryItemId = payload.inventory.inventoryItemId;
+
+      if (!targetInventoryItemId) {
+        const sourceProduct = updatedProduct || (await getProduct(productGid));
+        const matchedVariant = payload.inventory.variantId
+          ? sourceProduct.variants.find(
+              (v) => v.id === toVariantGid(payload.inventory.variantId)
+            )
+          : sourceProduct.variants[0];
+
+        targetInventoryItemId = matchedVariant?.inventoryItem?.id;
+      }
+
+      if (!targetInventoryItemId) {
+        throw new UnprocessableEntityError(
+          'Could not resolve inventoryItemId for inventory update'
+        );
+      }
+
+      if (payload.inventory.quantity !== undefined) {
+        inventoryResult = await inventoryService.setQuantity({
+          inventoryItemId: targetInventoryItemId,
+          locationId: payload.inventory.locationId,
+          quantity: payload.inventory.quantity,
+          reason: payload.inventory.reason || 'correction',
+          idempotencyKey
+        });
+      } else if (payload.inventory.delta !== undefined) {
+        inventoryResult = await inventoryService.adjustQuantity({
+          inventoryItemId: targetInventoryItemId,
+          locationId: payload.inventory.locationId,
+          delta: payload.inventory.delta,
+          reason: payload.inventory.reason || 'correction',
+          idempotencyKey
+        });
+      }
+    }
+
+    if (!updatedProduct) {
+      updatedProduct = await getProduct(productGid);
+    } else if (updatedVariants) {
+      updatedProduct = { ...updatedProduct, variants: updatedVariants };
     }
 
     return {
       product: updatedProduct,
-      updatedVariants,
-      inventoryResult
+      inventory: inventoryResult
     };
   }
+
+  async function deleteProduct(id) {
+    const productGid = toProductGid(id);
+    const delRes = await shopifyClient.request(PRODUCT_DELETE_MUTATION, {
+      input: { id: productGid }
+    });
+    const delPayload = delRes.data?.productDelete;
+    if (delPayload?.userErrors?.length > 0) {
+      throw new UnprocessableEntityError('Shopify productDelete rejected input', delPayload.userErrors);
+    }
+    if (!delPayload?.deletedProductId) {
+      throw new NotFoundError(`Product ${productGid} not found`);
+    }
+    return {
+      deletedProductId: delPayload.deletedProductId
+    };
+  }
+
+  return {
+    listProducts,
+    getProduct,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    toProductGid
+  };
 }
 
-module.exports = new ProductService();
+module.exports = {
+  createProductService,
+  toProductGid,
+  toVariantGid
+};

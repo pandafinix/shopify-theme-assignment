@@ -1,171 +1,182 @@
-# Shopify Theme & Frontend Assignment (Part 1)
+# Shopify Technical Assignment — Part 1: Reusable Multipurpose Listing Theme Section
+
 **Repository:** `pandafinix/shopify-theme-assignment`  
-**Candidate Implementation:** Reusable Multipurpose Listing Section  
-**Technologies:** HTML5, CSS3, Vanilla JavaScript (ES6+), Shopify Liquid, Shopify Theme Architecture (OS 2.0).
+**Scope:** Shopify Online Store 2.0 Theme Section (`sections/multipurpose-listing.liquid`), modular card snippets, scoped CSS, multi-instance Vanilla JS Web Component, interactive browser preview, and automated validation tests.  
+*(Backend Parts 2 & 3 live self-contained inside `shopify-backend-assignment/`.)*
 
 ---
 
-## 1. Overview & Architecture
+## 1. Architecture & File Structure
 
-This repository contains the complete implementation of **Part 1: Shopify Theme Development & Frontend Expertise**. It delivers a high-performance, responsive, accessible, and multipurpose listing section (`multipurpose-listing.liquid`) capable of dynamically rendering:
-1. **Products** (Product image, title, price, compare-at price, sale/sold-out badges, custom metafield badges & material attributes, product link).
-2. **Collections** (Collection featured image, title, description excerpt, product item count badge, custom collection tagline metafield, view collection link).
-3. **Blog Articles** (Featured article media, article title, formatted publication date, author attribution, excerpt, category tag, read link).
-4. **Pages** (Page title, featured image or icon fallback, information badge, content excerpt, learn more link).
-
-### Directory Structure
-```
+```text
 shopify-theme-assignment/
 ├── assets/
-│   ├── multipurpose-listing.css    # Scoped responsive styles & CSS custom properties
-│   └── multipurpose-listing.js     # Multi-instance slider controller (Vanilla JS)
+│   ├── multipurpose-listing.css    # Scoped styles (.mpl-section) + Grid & Scroll-Snap Slider
+│   └── multipurpose-listing.js     # Idempotent <mpl-listing> Custom Element (Vanilla JS)
 ├── config/
-│   └── settings_schema.json        # Theme settings configuration
+│   └── settings_schema.json        # Theme metadata and default accent settings
 ├── layout/
-│   └── theme.liquid                # Base layout harness
+│   └── theme.liquid                # Minimal OS 2.0 layout harness with skip-to-content link
 ├── locales/
-│   └── en.default.json             # Localization strings
+│   └── en.default.json             # Localization & accessibility labels
 ├── sections/
-│   └── multipurpose-listing.liquid # Main section Liquid file + full JSON schema
+│   └── multipurpose-listing.liquid # Reusable OS 2.0 section + validated JSON schema
 ├── snippets/
-│   ├── card-product.liquid         # Product card markup & metafield display
-│   ├── card-collection.liquid      # Collection card markup & product count
-│   ├── card-article.liquid         # Blog article card markup & excerpt
-│   ├── card-page.liquid            # Page card markup & excerpt
-│   └── icon-arrow.liquid           # Scalable SVG navigation arrow icons
+│   ├── card-product.liquid         # Product card (price, compare-at, sale/sold-out, metafields)
+│   ├── card-collection.liquid      # Collection card (image fallback, count, tagline metafield)
+│   ├── card-article.liquid         # Blog article card (date, author, tag, excerpt)
+│   ├── card-page.liquid            # Page card (block/metafield image, icon fallback, excerpt)
+│   └── icon-arrow.liquid           # Accessible inline SVG arrow icons
 ├── templates/
-│   └── index.json                  # Sample OS 2.0 template showing all 4 content types
+│   └── index.json                  # OS 2.0 JSON template demonstrating all 4 content types
 ├── preview/
-│   ├── index.html                  # Standalone interactive browser preview
-│   └── preview-server.js           # Preview server (Node.js http)
+│   ├── index.html                  # Offline interactive preview with 5 live section instances
+│   └── preview-server.js           # Hardened static preview server (0.0.0.0:3000)
 ├── test/
-│   └── validate-liquid.js          # Automated schema and snippet validation
-├── package.json
-└── README.md                       # Comprehensive documentation
+│   └── part1.test.js               # Node test suite (schema, Liquid, CSS scoping, JS DOM, HTTP)
+└── package.json
 ```
 
 ---
 
-## 2. Key Features & Implementation Details
+## 2. Key Technical Decisions & Trade-offs
 
-### A. Dynamic Content Rendering & Graceful Fallbacks
-- Content type is selected via the Shopify Theme Editor dropdown: `products`, `collections`, `articles`, or `pages`.
-- Content is fetched dynamically using native Liquid filters and resource pickers (`collection`, `product_list`, `collection_list`, `blog`, `page_list`). No hardcoded content.
-- Graceful empty states/placeholders are included so the section renders clean sample cards when added to a store without pre-assigned content.
-
-### B. Responsive Slider & Grid Modes
-- **Slider Mode (`enable_slider = true`):**
-  - Smooth horizontal scrolling using native CSS Scroll Snap (`scroll-snap-type: x mandatory`).
-  - Mobile swipe support (`-webkit-overflow-scrolling: touch`) with zero page-level horizontal overflow (`overflow-x: clip` on section, `overflow-x: auto` on track).
-  - Previous and Next navigation arrows with real-time disabled state updates at list boundaries.
-- **Grid Mode (`enable_slider = false`):**
-  - Adapts to CSS Grid with configurable column counts.
-- **Configurable Breakpoints:**
-  - Desktop: 2, 3, 4, or 5 cards per row.
-  - Mobile: 1, 1.25 (peeking next card), 1.5, or 2 cards per view.
-  - Card spacing: 8px to 32px.
-
-### C. Multi-Instance Safe Vanilla JavaScript
-- Written in pure Vanilla JavaScript without external dependencies (no jQuery, Swiper, or Slick).
-- Scoped strictly to the section instance using container datasets (`data-mpl-section-id`) and instance maps (`mplInstances = new Map()`), ensuring multiple instances can coexist on the same page without selector collisions or duplicate event listeners.
-- Integrated with Shopify Theme Editor lifecycle events (`shopify:section:load`, `shopify:section:unload`, `shopify:section:select`).
-
-### D. Accessibility & Semantic HTML (WCAG AA Compliant)
-- Semantic tags (`<section>`, `<article>`, `<button>`, `<time>`).
-- ARIA attributes: `role="region"`, `role="group"`, `aria-roledescription="slide"`, `aria-label`, `aria-disabled="true"`.
-- Keyboard operable: Arrow keys (Left / Right) inside the track, Enter/Space on navigation buttons, visible `:focus-visible` rings.
-- Meaningful `alt` text for images and visually hidden text for price comparisons (`visually-hidden`).
+1. **Valid Shopify OS 2.0 Page & Article Selection (`article_list`, `page_item` blocks + `link_list` fallback):**
+   - Verified directly against Shopify's official schema specification (`@shopify/theme-check-docs-updater/data/setting.json`, `properties.type.enum` lines 8–44, and `Shopify/theme-tools` `packages/theme-check-common/src/types/schemas/setting.ts`):
+     - `product_list`, `collection_list`, and `article_list` are officially supported resource-list setting types (`setting.json` lines 10, 14, 33, 209–215).
+     - `page_list` does **not** exist in Shopify section schemas (only singular `page` is valid).
+   - Therefore, Pages use **repeatable `page_item` blocks** (each pairing a native `page` picker with optional `image_picker` and `excerpt` overrides) plus a `link_list` navigation menu fallback (`page_menu`).
+2. **Idempotent Web Component (`<mpl-listing>`) instead of global DOM queries:**
+   - Wrapping JS inside an IIFE with `customElements.get('mpl-listing')` guarantees multiple section instances (or duplicate `<script>` tags) never throw redeclaration errors.
+   - Each `<mpl-listing>` instance queries strictly within `this`, binds listeners with its own `AbortController`, observes container resizes with `ResizeObserver`, and cleans up completely in `disconnectedCallback()` and on Shopify Theme Editor events (`shopify:section:load`, `select`, `reorder`).
+3. **Separate Integer Mobile Columns for Grid Mode:**
+   - Slider mode uses `--mpl-slider-columns-mobile` (supporting fractional peeking values `1.25` and `1.5`), whereas Grid mode computes an integer `--mpl-grid-columns-mobile` (`1` or `2`) so `grid-template-columns: repeat(...)` is always valid CSS.
+4. **No Duplicate `#shopify-section-{{ section.id }}` ID:**
+   - Because `"tag": "section"` causes Shopify to emit `<section id="shopify-section-{{ section.id }}">`, the inner container uses `id="mpl-section-{{ section.id }}"` to maintain valid HTML and clean CSS custom-property scoping.
+5. **Accessible Single-Tab-Stop Card Pattern:**
+   - Each `<article class="mpl-card">` exposes a single semantic primary link inside `<h3>` stretched across the card via CSS `::after`, avoiding duplicate link tab stops while preserving meaningful image `alt` text and `:focus-within` outlines.
 
 ---
 
-## 3. Shopify Admin & Metafield Configuration (Section 1.2)
+## 3. Shopify Admin & Theme Configuration (Section 1.2)
 
-### A. Product Metafield Definition & Setup
-1. **Definition Name:** `Highlight Badge`
-   - **Namespace & Key:** `custom.badge`
-   - **Type:** Single line text (`single_line_text_field`)
-   - **Admin Location:** *Settings > Custom data > Products > Add definition*
-   - **Purpose:** Highlights special promotional messaging (e.g., "Eco-Friendly", "New Arrival", "Best Seller") directly on the product card.
-2. **Definition Name:** `Material Composition`
-   - **Namespace & Key:** `custom.material`
-   - **Type:** Single line text (`single_line_text_field`)
-   - **Admin Location:** *Settings > Custom data > Products > Add definition*
-   - **Purpose:** Displays key product material details (e.g., "100% Extrafine Merino Wool", "Italian Vachetta Leather").
+### A. Verbatim Step-by-Step Metafield Definitions (Shopify Admin)
 
-### B. Collection Metafield Definition & Setup
-1. **Definition Name:** `Collection Tagline`
-   - **Namespace & Key:** `custom.tagline`
-   - **Type:** Single line text (`single_line_text_field`)
-   - **Admin Location:** *Settings > Custom data > Collections > Add definition*
-   - **Purpose:** Displays a short editorial subtitle above the collection title on collection cards (e.g., "Winter Readiness", "Artisan Soles").
+Follow these exact steps in your Shopify Development Store Admin:
 
-### C. Dynamic Sources in Theme Editor
-- Shopify Online Store 2.0 allows merchants to bind settings to dynamic sources using the database icon in the Theme Editor.
-- In `multipurpose-listing.liquid`, heading and subheading settings support dynamic source binding, allowing merchants to pull headings directly from metaobjects or collection descriptions.
+#### 1. Product Metafield — Highlight Badge (`custom.badge`)
+1. Open **Shopify Admin → Settings → Custom data → Products → Add definition**.
+2. **Name:** `Highlight Badge`
+3. **Namespace and key:** `custom.badge` *(verify auto-filled key matches `custom.badge`)*
+4. **Description:** `Optional short promotional badge rendered on product cards.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** (Storefront API / Liquid access) is **checked/enabled**.
+7. Click **Save**.
+8. Populate on a test product: Go to **Products → [Test Product] → Metafields → Highlight Badge**, enter e.g. `Bestseller`, and click **Save**.
 
-### D. Template JSON Integration
-- In Shopify OS 2.0, templates are defined as JSON structures (e.g. `templates/index.json` or `templates/collection.json`).
-- The section is declared under the `sections` object by referencing its file handle:
-  ```json
-  "sections": {
-    "featured_products": {
-      "type": "multipurpose-listing",
-      "settings": {
-        "content_type": "products",
-        "heading": "Trending Products",
-        "enable_slider": true,
-        "columns_desktop": 4,
-        "columns_mobile": "1.25"
-      }
-    }
-  }
-  ```
-- Adding `"presets"` in `multipurpose-listing.liquid` makes the section discoverable in the Theme Editor's "+ Add section" drawer across all compatible JSON templates (index, product, collection, page, blog).
+#### 2. Product Metafield — Material Composition (`custom.material`)
+1. Open **Shopify Admin → Settings → Custom data → Products → Add definition**.
+2. **Name:** `Material Composition`
+3. **Namespace and key:** `custom.material`
+4. **Description:** `Optional primary fabric or material shown beneath product title.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test product: Go to **Products → [Test Product] → Metafields → Material Composition**, enter e.g. `100% Extrafine Merino`, and click **Save** (leave at least one other product blank to demonstrate graceful omission).
 
-### E. Handling Unavailable / Unpublished Content
-- **Products:** Liquid checks `product.available`. If a product variant is out of stock, a "Sold out" badge is rendered instead of breaking the layout. Unpublished products or draft products are automatically excluded by Shopify's storefront Liquid runtime.
-- **Missing Images:** When a product, collection, or article lacks an image, the snippet renders a responsive SVG fallback placeholder (`mpl-card__image-placeholder`) maintaining identical aspect ratios (`1:1` or `4:3`) so the grid row remains perfectly aligned.
-- **Empty Resources:** If a merchant adds the section without selecting a collection or blog, an onboarding fallback displays elegant preview cards rather than an empty, broken container.
+#### 3. Collection Metafield — Collection Tagline (`custom.tagline`)
+1. Open **Shopify Admin → Settings → Custom data → Collections → Add definition**.
+2. **Name:** `Collection Tagline`
+3. **Namespace and key:** `custom.tagline`
+4. **Description:** `Short editorial eyebrow rendered above the collection title.`
+5. **Select type:** **Single line text** (`single_line_text_field`) → **One value**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test collection: Go to **Products → Collections → [Test Collection] → Metafields → Collection Tagline**, enter e.g. `Cold-weather essentials`, and click **Save**.
 
-### F. Image Optimization & Storefront Performance
-- **Modern Responsive Tags:** Utilizes Shopify Liquid's `image_url` filter with explicit `widths: '240, 360, 480, 600'` and `sizes` media queries:
-  ```liquid
-  {{ product.featured_media | image_url: width: 600 | image_tag:
-    loading: 'lazy',
-    decoding: 'async',
-    widths: '240, 360, 480, 600',
-    sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
-    alt: product.title | escape,
-    class: 'mpl-card__image'
-  }}
-  ```
-- **Performance Benefits:**
-  - `loading="lazy"` defers non-critical offscreen images.
-  - `decoding="async"` prevents main thread blocking.
-  - Native Shopify CDN WebP/AVIF generation delivers minimal payload sizes.
-  - Strict CSS aspect ratios (`aspect-ratio: 1 / 1` and `4 / 3`) eliminate Cumulative Layout Shift (CLS).
+#### 4. Page Metafield *(Optional)* — Featured Image (`custom.featured_image`)
+1. Open **Shopify Admin → Settings → Custom data → Pages → Add definition**.
+2. **Name:** `Featured Image`
+3. **Namespace and key:** `custom.featured_image`
+4. **Description:** `Optional card image for native Shopify Pages (which have no built-in image field).`
+5. **Select type:** **File** (`file_reference`) → **One file** → under **Validation**, restrict to **Accept specific file types: Images**.
+6. **Access:** Ensure **Storefronts** is **enabled**, then click **Save**.
+7. Populate on a test page: Go to **Online Store → Pages → [Test Page] → Metafields → Featured Image**, upload an image with alt text, and click **Save** (alternatively, attach an image directly via the `Page Card` block's **Optional Featured Image** setting in the Theme Editor).
+
+### B. Dynamic Sources in the Theme Editor
+- Settings of type `text` (`heading`, `subheading`, `cta_text`), `url` (`cta_url`), and `color` support Shopify Online Store 2.0 **Dynamic Sources** (the database icon next to each field in the Theme Editor).
+- On a Collection or Product template (e.g., `templates/collection.json` or `templates/product.json`), a merchant can bind `heading` to the template's main resource (`Collection.title` or a custom metafield) so one section configuration adapts dynamically per page.
+
+### C. Template Eligibility & Template JSON Structure
+- `sections/multipurpose-listing.liquid` declares `"disabled_on": { "groups": ["header", "footer"] }` and four `"presets"`, making it selectable via **Add section** across `index`, `product`, `collection`, `page`, `blog`, `article`, and `search` JSON templates.
+- In OS 2.0 JSON templates (see `templates/index.json`), each section entry specifies `"type": "multipurpose-listing"`, `"settings": { ... }`, optional `"blocks"`, and is ordered via the top-level `"order"` array.
+
+### D. Handling Unavailable, Unpublished & Non-Renderable Content
+- **Unpublished / Draft / Removed Items:** Shopify's Liquid storefront runtime omits unpublished/draft resources from collections and blogs and resolves deleted picker references to `blank`. Every loop in `sections/multipurpose-listing.liquid` explicitly checks `!= blank` and `.url != blank` (plus `article.published_at != blank` for articles) *before* incrementing `rendered_count` or rendering a card.
+- **Sold-Out Products:** `product.available == false` renders a localized `Sold out` badge while still showing the product title and price cleanly.
+- **Missing Images:** Every card snippet renders a fixed-aspect-ratio SVG placeholder (`1:1` for products, `4:3` for collections, articles, and pages) so missing media never causes layout collapse or cumulative layout shift (CLS).
+- **Empty Sections:** In the Theme Editor (`request.design_mode == true`), onboarding cards and a prompt guide the merchant. On the live storefront (`request.design_mode == false`), an unconfigured/empty section renders nothing rather than exposing fake placeholder products to shoppers.
+
+### E. Image Optimization, Performance & Maintainability
+- **Responsive `srcset` & `sizes`:** All card images use `image_url: width: 800 | image_tag: widths: '240, 360, 480, 600, 800'` with `sizes` computed dynamically from `columns_desktop` and `columns_mobile` so browsers fetch appropriately sized WebP/AVIF assets from Shopify's CDN.
+- **Lazy Loading & Async Decoding:** Every card image sets `loading: 'lazy'` and `decoding: 'async'`, keeping initial LCP budget free for above-the-fold hero media.
+- **Zero CLS & Zero Horizontal Overflow:** Fixed `aspect-ratio` media containers prevent vertical layout shifts during hydration, while `overflow-x: clip` on `.mpl-section` and `minmax(0, 1fr)` grid tracks eliminate page-level horizontal overflow.
+- **Maintainability:** Presentation (`snippets/card-*.liquid`), layout tokens (`sections/multipurpose-listing.liquid`), styling (`assets/multipurpose-listing.css`), and slider behavior (`assets/multipurpose-listing.js`) are decoupled with zero third-party JS/CSS dependencies.
 
 ---
 
-## 4. Verification & Testing
+## 4. Setup, Testing & Preview
 
-### Running the automated validation
+### Run Official Shopify Theme Check Linter
+```bash
+npm run lint:theme
+```
+
+### Run Automated Tests
 ```bash
 npm test
 ```
-Validates that:
-- Section schema JSON is valid and conforms to Shopify specification.
-- All 5 required snippets exist and are referenced correctly.
-- All assets (CSS/JS) exist.
-- `templates/index.json` is valid JSON and declares all 4 content types.
+Tests verify:
+- Official Shopify `@shopify/theme-check-node` linter reports **0 offenses** across all Liquid, schema, snippet, locale, and JSON files.
+- Schema setting types match Shopify's authoritative `@shopify/theme-check-docs-updater/data/setting.json` enum.
+- No duplicate `#shopify-section-*` IDs and integer grid columns on mobile.
+- All snippet references and `locales/en.default.json` translation keys resolve.
+- Metafield `.value` unwrapping, HTML escaping, and lazy/responsive image attributes.
+- Strict `.mpl-section` CSS scoping and `overflow-x: clip`.
+- Real JS runtime execution inside `jsdom` with two `<mpl-listing>` instances: idempotent script loading, independent prev/next scrolling, disabled states at start and end boundaries, keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`), and `AbortController` / `ResizeObserver` teardown without duplicate listeners.
+- Live HTTP preview server response & path-traversal protection.
 
-### Running the Live Browser Preview
+---
+
+## 5. Shopify Development Store Screenshot Checklist (For Submission)
+
+Capture these screenshots directly from your live Shopify Development Store (`Online Store → Themes → Customize` & storefront preview) for final submission:
+
+1. **Theme Editor Settings Panel:** Open a `Multipurpose Listing` section showing the `Content Type` dropdown (`Products`, `Collections`, `Blog Articles`, `Pages`), heading/CTA fields, and layout/color controls.
+2. **Products Content Type:** Storefront desktop view showing product image, title, regular & compare-at sale price, sold-out/metafield badge (`custom.badge`), and material (`custom.material`).
+3. **Collections Content Type:** Storefront desktop view showing collection image, product count badge, `custom.tagline` metafield, title, and description excerpt.
+4. **Blog Articles Content Type:** Storefront desktop view showing article image, tag badge, formatted published date, author, title, and excerpt.
+5. **Pages Content Type (Blocks/Metafield):** Storefront desktop view showing `Page Card` items (both with featured image via `image_picker`/`custom.featured_image` and icon placeholder fallback).
+6. **Desktop vs. Mobile Widths:** Side-by-side or paired desktop (`>= 1100px`, e.g., 4 columns) and mobile (`~390px`, `1.25` peek swipe with zero horizontal page scrollbar).
+7. **Arrow Enabled / Disabled States:** Two captures of the slider controls: (a) at scroll start (`Prev` disabled, `Next` enabled), and (b) scrolled to the end (`Prev` enabled, `Next` disabled).
+8. **Two Instances on One Page:** Storefront view showing two `Multipurpose Listing` sections stacked on the same page with independent colors/column settings and independent slider positions.
+9. **Missing-Image & Dynamic-Source Fallback:** Storefront capture showing a product/collection/article without a featured image rendering the aspect-ratio SVG placeholder cleanly, plus a screenshot of the Theme Editor Dynamic Source picker bound to a heading/setting.
+
+### Run Interactive Browser Preview
 ```bash
 npm start
+# Open http://localhost:3000/preview/index.html
 ```
-Starts the local preview server at `http://0.0.0.0:3000/`.  
-Open `http://localhost:3000/preview/index.html` to interactively test:
-- All 4 content types (Products, Collections, Blog Articles, Pages).
-- Slider navigation arrows with disabled state logic.
-- Mobile touch swipe simulation.
-- Keyboard navigation (Left and Right arrow keys).
+The preview renders **5 independent section instances** on one page (Products slider, Collections slider, Blog Articles slider, Pages grid, and a second dark-themed Products slider) with viewport switching (Desktop / Tablet /Mobile 390px) and live horizontal-overflow verification.
+
+---
+
+## 6. Known Limitations (Part 1)
+- **Local Preview vs. Live Shopify Liquid Engine:** `preview/index.html` faithfully reproduces the DOM output of `sections/multipurpose-listing.liquid` and loads the exact `assets/multipurpose-listing.css` and `assets/multipurpose-listing.js`, because Node.js cannot natively execute Shopify's proprietary Liquid tags (`image_url`, `image_tag`, `routes`, `collections`). Final end-to-end verification in a Shopify development store (`shopify theme dev` / Theme Editor) should be performed when uploading the theme.
+- **Native Page Images:** Shopify's `Page` resource has no built-in featured image field; images on Page cards rely either on the `Page Card` block's `image_picker` or the optional `custom.featured_image` metafield definition.
+
+---
+
+## 7. Parts 2 & 3 — Backend & Centralized Master Logs (`shopify-backend-assignment/`)
+All Part 2 (Product & Inventory GraphQL `2026-10` REST API + raw-body HMAC webhook) and Part 3 (Multi-Store Centralized Master Logs MVP, `AES-256-GCM` secret encryption, tenant-scoped `X-Store-Key` / `X-Master-Admin-Key` auth, IST dashboard, CSV export) deliverables live self-contained inside `shopify-backend-assignment/`:
+- [`shopify-backend-assignment/README.md`](./shopify-backend-assignment/README.md) — API endpoints, `getToken()` 24h refresh helper, Postman collection, live demo script, redacted sample payloads, and live smoke-test checklist.
+- [`shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md`](./shopify-backend-assignment/ARCHITECTURE-AND-WALKTHROUGH.md) — Mermaid architecture diagrams, Platform-Limitations Coverage Matrix (Section 3.10), and all 7 Section 3.11 Walkthrough Q&A defense answers.
+

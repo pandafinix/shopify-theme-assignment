@@ -1,132 +1,139 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('http');
-const crypto = require('crypto');
-const app = require('../src/app');
-const env = require('../src/config/env');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const request = require('supertest');
+const { createApp } = require('../src/app');
 
-let server;
-let baseUrl;
+const SECRET = 'super_secret_shopify_webhook_key';
 
-function computeHmac(secret, rawBody) {
-  return crypto.createHmac('sha256', secret).update(rawBody).digest('base64');
+function signRawBody(rawString, secret = SECRET) {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(Buffer.from(rawString, 'utf8'))
+    .digest('base64');
 }
 
-test.before((t, done) => {
-  server = http.createServer(app);
-  server.listen(0, '127.0.0.1', () => {
-    const port = server.address().port;
-    baseUrl = `http://127.0.0.1:${port}`;
-    done();
+function createTestWebhookApp(dbPath = ':memory:') {
+  return createApp({
+    configOverrides: {
+      shopDomain: 'test-store.myshopify.com',
+      adminAccessToken: 'shpat_test_token',
+      webhookSecret: SECRET,
+      apiVersion: '2026-10',
+      webhookDbPath: dbPath,
+      logLevel: 'error'
+    }
   });
+}
+
+test('Route-scoped raw body preserves exact whitespace bytes for HMAC verification', async () => {
+  const { app, db } = createTestWebhookApp();
+  // Pretty-printed JSON with extra whitespace: if express.json() parsed & re-stringified first, HMAC would fail!
+  const rawPayload = '{\n  "id": 8001001,\n  "title":   "Merino Crewneck",\n  "status": "active"\n}';
+  const hmac = signRawBody(rawPayload);
+
+  try {
+    const res = await request(app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', hmac)
+      .set('X-Shopify-Webhook-Id', 'wh-raw-001')
+      .set('X-Shopify-Topic', 'products/update')
+      .set('X-Shopify-Shop-Domain', 'test-store.myshopify.com')
+      .send(rawPayload);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.received, true);
+    assert.equal(res.body.duplicate, false);
+    assert.equal(res.body.event.productId, '8001001');
+  } finally {
+    db.close();
+  }
 });
 
-test.after((t, done) => {
-  server.close(done);
+test('Rejects missing, invalid, malformed JSON, and invalid payload webhooks cleanly', async () => {
+  const { app, db } = createTestWebhookApp();
+  const validPayload = JSON.stringify({ id: 8001001, title: 'Sweater' });
+
+  try {
+    const missingSig = await request(app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .send(validPayload);
+    assert.equal(missingSig.status, 401);
+
+    const wrongSig = await request(app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', signRawBody(validPayload, 'wrong_secret'))
+      .send(validPayload);
+    assert.equal(wrongSig.status, 401);
+
+    const badJson = '{broken-json';
+    const invalidJsonRes = await request(app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', signRawBody(badJson))
+      .send(badJson);
+    assert.equal(invalidJsonRes.status, 400);
+
+    const missingFields = JSON.stringify({ status: 'active' });
+    const unprocessable = await request(app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', signRawBody(missingFields))
+      .send(missingFields);
+    assert.equal(unprocessable.status, 422);
+  } finally {
+    db.close();
+  }
 });
 
-test('POST /api/webhooks/products-update rejects request without HMAC header (401)', async () => {
-  const payload = JSON.stringify({ id: 8001001, title: 'Test Product' });
-  const res = await fetch(`${baseUrl}/api/webhooks/products-update`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: payload
-  });
-
-  assert.equal(res.status, 401);
-  const body = await res.json();
-  assert.equal(body.error, 'Unauthorized');
-  assert.match(body.message, /missing hmac/i);
-});
-
-test('POST /api/webhooks/products-update rejects request with invalid HMAC (401)', async () => {
-  const payload = JSON.stringify({ id: 8001001, title: 'Test Product' });
-  const res = await fetch(`${baseUrl}/api/webhooks/products-update`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Shopify-Hmac-Sha256': 'd3JvbmdfaG1hY192YWx1ZQ=='
-    },
-    body: payload
-  });
-
-  assert.equal(res.status, 401);
-  const body = await res.json();
-  assert.equal(body.error, 'Unauthorized');
-  assert.match(body.message, /invalid webhook hmac/i);
-});
-
-test('POST /api/webhooks/products-update processes valid webhook with correct HMAC (200)', async () => {
-  const payload = JSON.stringify({
-    id: 8001001,
-    title: 'Artisan Wool Duffel - Updated',
-    vendor: 'Atelier Craft',
+test('Webhook idempotency and SQLite persistence survive process/app restart', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shopify-wh-test-'));
+  const dbFile = path.join(tempDir, 'webhooks.sqlite');
+  const rawPayload = JSON.stringify({
+    id: 9001,
+    admin_graphql_api_id: 'gid://shopify/Product/9001',
+    title: 'Waxed Canvas Pack',
     status: 'active',
-    variants: [{ id: 9001001, price: '240.00' }]
+    updated_at: '2026-11-27T12:00:00Z'
   });
+  const hmac = signRawBody(rawPayload);
 
-  const hmac = computeHmac(env.SHOPIFY_WEBHOOK_SECRET, payload);
-  const webhookId = `whk_${Date.now()}_test1`;
+  try {
+    // Instance 1 receives first delivery
+    const instance1 = createTestWebhookApp(dbFile);
+    const first = await request(instance1.app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', hmac)
+      .set('X-Shopify-Webhook-Id', 'wh-persist-01')
+      .send(rawPayload);
+    assert.equal(first.status, 200);
+    assert.equal(first.body.duplicate, false);
+    instance1.db.close();
 
-  const res = await fetch(`${baseUrl}/api/webhooks/products-update`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Shopify-Hmac-Sha256': hmac,
-      'X-Shopify-Topic': 'products/update',
-      'X-Shopify-Shop-Domain': 'test-shop.myshopify.com',
-      'X-Shopify-Webhook-Id': webhookId
-    },
-    body: payload
-  });
+    // Instance 2 starts fresh pointing at the same SQLite file (simulating restart)
+    const instance2 = createTestWebhookApp(dbFile);
+    const duplicate = await request(instance2.app)
+      .post('/api/webhooks/products-update')
+      .set('Content-Type', 'application/json')
+      .set('X-Shopify-Hmac-Sha256', hmac)
+      .set('X-Shopify-Webhook-Id', 'wh-persist-01')
+      .send(rawPayload);
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.body.duplicate, true);
 
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.success, true);
-  assert.equal(body.status, 'processed');
-  assert.equal(body.event.resourceId, 8001001);
-});
-
-test('POST /api/webhooks/products-update provides idempotency against duplicate deliveries', async () => {
-  const payload = JSON.stringify({
-    id: 8001002,
-    title: 'Beanie - Stock Change',
-    status: 'active'
-  });
-
-  const hmac = computeHmac(env.SHOPIFY_WEBHOOK_SECRET, payload);
-  const webhookId = `whk_idempotency_test_${Date.now()}`;
-
-  // First delivery
-  const res1 = await fetch(`${baseUrl}/api/webhooks/products-update`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Shopify-Hmac-Sha256': hmac,
-      'X-Shopify-Topic': 'products/update',
-      'X-Shopify-Shop-Domain': 'test-shop.myshopify.com',
-      'X-Shopify-Webhook-Id': webhookId
-    },
-    body: payload
-  });
-  assert.equal(res1.status, 200);
-  const body1 = await res1.json();
-  assert.equal(body1.status, 'processed');
-
-  // Second delivery with identical webhookId
-  const res2 = await fetch(`${baseUrl}/api/webhooks/products-update`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Shopify-Hmac-Sha256': hmac,
-      'X-Shopify-Topic': 'products/update',
-      'X-Shopify-Shop-Domain': 'test-shop.myshopify.com',
-      'X-Shopify-Webhook-Id': webhookId
-    },
-    body: payload
-  });
-  assert.equal(res2.status, 200);
-  const body2 = await res2.json();
-  assert.equal(body2.status, 'duplicate_ignored');
-  assert.match(body2.message, /already processed/i);
+    const eventsRes = await request(instance2.app).get('/api/webhooks/events');
+    assert.equal(eventsRes.status, 200);
+    assert.equal(eventsRes.body.count, 1);
+    assert.equal(eventsRes.body.data[0].webhookId, 'wh-persist-01');
+    instance2.db.close();
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });

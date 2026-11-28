@@ -1,288 +1,233 @@
-const env = require('../config/env');
-const logger = require('../utils/logger');
+const {
+  RateLimitError,
+  ServiceUnavailableError,
+  UpstreamError
+} = require('../utils/errors');
 
-class ShopifyClient {
-  constructor() {
-    this.shopDomain = env.SHOPIFY_SHOP_DOMAIN;
-    this.accessToken = env.SHOPIFY_ADMIN_ACCESS_TOKEN;
-    this.apiVersion = env.SHOPIFY_API_VERSION;
-    this.endpoint = `https://${this.shopDomain}/admin/api/${this.apiVersion}/graphql.json`;
-    this.maxRetries = 3;
-    this.initialBackoffMs = 500;
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+const TRANSIENT_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET'
+]);
+const TOKEN_EXPIRY_SAFETY_MARGIN_MS = 60_000;
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function createShopifyClient({
+  config,
+  logger,
+  fetchFn = globalThis.fetch,
+  sleepFn = defaultSleep,
+  nowFn = Date.now,
+  maxRetries = 3,
+  initialBackoffMs = 400
+}) {
+  if (typeof fetchFn !== 'function') {
+    throw new Error('fetch implementation is required for ShopifyClient');
   }
 
-  /**
-   * Executes a GraphQL query or mutation with rate limit handling & exponential backoff.
-   */
-  async request(query, variables = {}, attempt = 1) {
-    if (!env.isConfigured()) {
-      logger.warn('Shopify credentials not fully configured; executing in mock/simulation mode.');
-      return this.mockResponse(query, variables);
+  let cachedToken =
+    config.adminAccessToken && !config.adminAccessToken.includes('replace_with')
+      ? config.adminAccessToken
+      : '';
+  let cachedTokenExpiresAtMs = cachedToken ? Infinity : 0;
+
+  const endpoint = () =>
+    `https://${config.shopDomain}/admin/api/${config.apiVersion}/graphql.json`;
+
+  const tokenEndpoint = () =>
+    `https://${config.shopDomain}/admin/oauth/access_token`;
+
+  async function getToken(forceRefresh = false) {
+    if (
+      !forceRefresh &&
+      cachedToken &&
+      nowFn() < cachedTokenExpiresAtMs - TOKEN_EXPIRY_SAFETY_MARGIN_MS
+    ) {
+      return cachedToken;
     }
 
+    if (config.hasClientCredentials?.()) {
+      const body = new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: config.clientId,
+        client_secret: config.clientSecret
+      });
+
+      const response = await fetchFn(tokenEndpoint(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json'
+        },
+        body: body.toString()
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        throw new UpstreamError(
+          `Shopify client-credentials token request failed with HTTP ${response.status}`,
+          502,
+          { upstreamStatus: response.status, body: errorBody.slice(0, 300) }
+        );
+      }
+
+      const tokenPayload = await response.json();
+      if (!tokenPayload?.access_token) {
+        throw new UpstreamError('Shopify token response did not include access_token', 502);
+      }
+
+      const expiresInSec = Number(tokenPayload.expires_in) || 86_399;
+      cachedToken = tokenPayload.access_token;
+      cachedTokenExpiresAtMs = nowFn() + expiresInSec * 1000;
+      logger.info('Refreshed Shopify Admin access token via client_credentials grant', {
+        shopDomain: config.shopDomain,
+        expiresInSec
+      });
+      return cachedToken;
+    }
+
+    if (cachedToken) {
+      return cachedToken;
+    }
+
+    throw new ServiceUnavailableError(
+      'Shopify credentials are not configured. Set SHOPIFY_SHOP_DOMAIN and either SHOPIFY_ADMIN_ACCESS_TOKEN or SHOPIFY_CLIENT_ID + SHOPIFY_CLIENT_SECRET in .env.'
+    );
+  }
+
+  function computeBackoffMs(attempt, retryAfterHeader) {
+    const retrySeconds = Number(retryAfterHeader);
+    const headerMs = Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds * 1000 : 0;
+    const expMs = initialBackoffMs * Math.pow(2, attempt - 1);
+    return Math.max(headerMs, expMs);
+  }
+
+  async function request(query, variables = {}, attempt = 1, refreshedAfter401 = false) {
+    if (!config.isShopifyConfigured()) {
+      throw new ServiceUnavailableError(
+        'Shopify credentials are not configured. Set SHOPIFY_SHOP_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN (or SHOPIFY_CLIENT_ID/SHOPIFY_CLIENT_SECRET) in .env.'
+      );
+    }
+
+    const accessToken = await getToken(false);
+
     try {
-      const response = await fetch(this.endpoint, {
+      const response = await fetchFn(endpoint(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Shopify-Access-Token': this.accessToken,
-          'Accept': 'application/json'
+          Accept: 'application/json',
+          'X-Shopify-Access-Token': accessToken
         },
         body: JSON.stringify({ query, variables })
       });
 
-      // Handle HTTP 429 Too Many Requests
-      if (response.status === 429) {
-        if (attempt <= this.maxRetries) {
-          const retryAfter = parseFloat(response.headers.get('Retry-After') || '1') * 1000;
-          const waitTime = Math.max(retryAfter, this.initialBackoffMs * Math.pow(2, attempt - 1));
-          logger.warn(`Shopify API 429 Throttled. Retrying attempt ${attempt}/${this.maxRetries} after ${waitTime}ms...`);
-          await new Promise((resolve) => setTimeout(resolve, waitTime));
-          return this.request(query, variables, attempt + 1);
+      if (response.status === 401 && !refreshedAfter401 && config.hasClientCredentials?.()) {
+        logger.warn('Shopify Admin token returned HTTP 401; refreshing via client_credentials grant');
+        await getToken(true);
+        return request(query, variables, attempt, true);
+      }
+
+      if (TRANSIENT_HTTP_STATUSES.has(response.status)) {
+        if (attempt <= maxRetries) {
+          const delayMs = computeBackoffMs(attempt, response.headers?.get?.('Retry-After'));
+          logger.warn('Transient Shopify HTTP response; backing off before retry', {
+            status: response.status,
+            attempt,
+            maxRetries,
+            delayMs
+          });
+          await sleepFn(delayMs);
+          return request(query, variables, attempt + 1, refreshedAfter401);
         }
-        throw new Error('Shopify API rate limit exceeded after maximum retries');
+
+        if (response.status === 429) {
+          throw new RateLimitError('Shopify Admin API rate limit exceeded after retries');
+        }
+        throw new UpstreamError(
+          `Shopify Admin API returned HTTP ${response.status} after retries`,
+          502
+        );
       }
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Shopify API error HTTP ${response.status}: ${errorText}`);
+        const errorBody = await response.text();
+        throw new UpstreamError(
+          `Shopify Admin API request failed with HTTP ${response.status}`,
+          502,
+          { upstreamStatus: response.status, body: errorBody.slice(0, 500) }
+        );
       }
 
-      const result = await response.json();
+      const payload = await response.json();
 
-      // Check GraphQL throttle error in response body
-      if (result.errors && result.errors.some(e => e.extensions && e.extensions.code === 'THROTTLED')) {
-        if (attempt <= this.maxRetries) {
-          const waitTime = this.initialBackoffMs * Math.pow(2, attempt);
-          logger.warn(`GraphQL THROTTLED. Backing off ${waitTime}ms (attempt ${attempt}/${this.maxRetries})...`);
-          await new Promise((resolve) => setTimeout(resolve, waitTime));
-          return this.request(query, variables, attempt + 1);
+      const isGraphqlThrottled =
+        Array.isArray(payload.errors) &&
+        payload.errors.some((e) => e?.extensions?.code === 'THROTTLED');
+
+      if (isGraphqlThrottled) {
+        if (attempt <= maxRetries) {
+          const delayMs = computeBackoffMs(attempt);
+          logger.warn('Shopify GraphQL THROTTLED error; backing off before retry', {
+            attempt,
+            maxRetries,
+            delayMs,
+            throttleStatus: payload.extensions?.cost?.throttleStatus
+          });
+          await sleepFn(delayMs);
+          return request(query, variables, attempt + 1, refreshedAfter401);
         }
+        throw new RateLimitError('Shopify GraphQL API throttled after maximum retries');
       }
 
-      return result;
+      if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+        throw new UpstreamError('Shopify GraphQL query returned top-level errors', 502, {
+          errors: payload.errors.map((e) => ({
+            message: e.message,
+            code: e.extensions?.code
+          }))
+        });
+      }
+
+      if (payload.extensions?.cost?.throttleStatus) {
+        logger.debug('Shopify GraphQL query cost', payload.extensions.cost.throttleStatus);
+      }
+
+      return payload;
     } catch (err) {
-      if (attempt <= this.maxRetries && (err.code === 'ECONNRESET' || err.code === 'ETIMEDOUT')) {
-        const waitTime = this.initialBackoffMs * Math.pow(2, attempt);
-        logger.warn(`Network error ${err.code}. Retrying in ${waitTime}ms...`);
-        await new Promise((resolve) => setTimeout(resolve, waitTime));
-        return this.request(query, variables, attempt + 1);
+      if (err.statusCode) {
+        throw err;
       }
-      throw err;
+
+      const code = err?.code || err?.cause?.code;
+      const isTransientNetwork =
+        TRANSIENT_ERROR_CODES.has(code) || err.name === 'TypeError';
+
+      if (isTransientNetwork && attempt <= maxRetries) {
+        const delayMs = computeBackoffMs(attempt);
+        logger.warn('Transient network failure calling Shopify API; retrying', {
+          code: code || err.name,
+          attempt,
+          delayMs
+        });
+        await sleepFn(delayMs);
+        return request(query, variables, attempt + 1, refreshedAfter401);
+      }
+
+      throw new UpstreamError(`Network error calling Shopify Admin API: ${err.message}`, 502);
     }
   }
 
-  /**
-   * Provides realistic mock responses for testing and sandboxed environments
-   */
-  mockResponse(query, variables) {
-    if (query.includes('query getProducts')) {
-      return {
-        data: {
-          products: {
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: 'eyJsYXN0X2lkIjo4MDAxLCJsYXN0X3ZhbHVlIjoiODAwMSJ9',
-              endCursor: 'eyJsYXN0X2lkIjo4MDAyLCJsYXN0X3ZhbHVlIjoiODAwMiJ9'
-            },
-            edges: [
-              {
-                cursor: 'eyJsYXN0X2lkIjo4MDAxLCJsYXN0X3ZhbHVlIjoiODAwMSJ9',
-                node: {
-                  id: 'gid://shopify/Product/8001001',
-                  title: 'Artisan Wool Weekender Duffel',
-                  description: 'Premium handcrafted duffel made from recycled wool and full-grain leather.',
-                  status: 'ACTIVE',
-                  vendor: 'Atelier Craft',
-                  productType: 'Luggage',
-                  tags: ['travel', 'duffel', 'wool', 'sustainable'],
-                  createdAt: '2026-05-10T08:00:00Z',
-                  updatedAt: '2026-11-20T12:00:00Z',
-                  variants: {
-                    edges: [
-                      {
-                        node: {
-                          id: 'gid://shopify/ProductVariant/9001001',
-                          title: 'Charcoal Grey',
-                          price: '220.00',
-                          compareAtPrice: '260.00',
-                          sku: 'AT-DUF-GRY',
-                          inventoryQuantity: 35,
-                          inventoryItem: {
-                            id: 'gid://shopify/InventoryItem/7001001',
-                            tracked: true
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
-              {
-                cursor: 'eyJsYXN0X2lkIjo4MDAyLCJsYXN0X3ZhbHVlIjoiODAwMiJ9',
-                node: {
-                  id: 'gid://shopify/Product/8001002',
-                  title: 'Merino Wool Fisherman Beanie',
-                  description: 'Ultra-warm ribbed beanie knit with breathable merino wool.',
-                  status: 'ACTIVE',
-                  vendor: 'Nordic Knits',
-                  productType: 'Accessories',
-                  tags: ['winter', 'accessories', 'beanie'],
-                  createdAt: '2026-06-12T09:30:00Z',
-                  updatedAt: '2026-11-22T14:15:00Z',
-                  variants: {
-                    edges: [
-                      {
-                        node: {
-                          id: 'gid://shopify/ProductVariant/9001002',
-                          title: 'Navy Blue',
-                          price: '48.00',
-                          compareAtPrice: null,
-                          sku: 'NK-BN-NVY',
-                          inventoryQuantity: 80,
-                          inventoryItem: {
-                            id: 'gid://shopify/InventoryItem/7001002',
-                            tracked: true
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          }
-        }
-      };
-    }
-
-    if (query.includes('mutation productCreate')) {
-      const input = variables.input || {};
-      return {
-        data: {
-          productCreate: {
-            product: {
-              id: 'gid://shopify/Product/' + Math.floor(Math.random() * 9000000 + 1000000),
-              title: input.title || 'New Product',
-              descriptionHtml: input.descriptionHtml || '',
-              vendor: input.vendor || 'Default Vendor',
-              productType: input.productType || 'General',
-              status: input.status || 'ACTIVE',
-              tags: input.tags || [],
-              variants: {
-                edges: [
-                  {
-                    node: {
-                      id: 'gid://shopify/ProductVariant/9990001',
-                      title: 'Default Title',
-                      price: '99.00',
-                      sku: 'SKU-NEW-01',
-                      inventoryItem: {
-                        id: 'gid://shopify/InventoryItem/8880001'
-                      }
-                    }
-                  }
-                ]
-              }
-            },
-            userErrors: []
-          }
-        }
-      };
-    }
-
-    if (query.includes('mutation productUpdate')) {
-      const input = variables.input || {};
-      return {
-        data: {
-          productUpdate: {
-            product: {
-              id: input.id,
-              title: input.title || 'Updated Title',
-              descriptionHtml: input.descriptionHtml || '',
-              vendor: input.vendor || 'Updated Vendor',
-              productType: input.productType || 'Updated Type',
-              status: input.status || 'ACTIVE',
-              tags: input.tags || [],
-              updatedAt: new Date().toISOString(),
-              variants: {
-                edges: []
-              }
-            },
-            userErrors: []
-          }
-        }
-      };
-    }
-
-    if (query.includes('mutation inventorySetQuantities')) {
-      const input = variables.input || {};
-      const changes = (input.quantities || []).map(q => ({
-        name: 'available',
-        delta: 0,
-        quantityAfterChange: q.quantity,
-        item: { id: q.inventoryItemId, sku: 'SKU-MOCK' },
-        location: { id: q.locationId, name: 'Primary Warehouse' }
-      }));
-      return {
-        data: {
-          inventorySetQuantities: {
-            inventoryAdjustmentGroup: {
-              id: 'gid://shopify/InventoryAdjustmentGroup/999111',
-              reason: input.reason || 'correction',
-              changes
-            },
-            userErrors: []
-          }
-        }
-      };
-    }
-
-    if (query.includes('mutation inventoryAdjustQuantities')) {
-      const input = variables.input || {};
-      const changes = (input.changes || []).map(c => ({
-        name: 'available',
-        delta: c.delta,
-        quantityAfterChange: 50 + c.delta,
-        item: { id: c.inventoryItemId },
-        location: { id: c.locationId }
-      }));
-      return {
-        data: {
-          inventoryAdjustQuantities: {
-            inventoryAdjustmentGroup: {
-              id: 'gid://shopify/InventoryAdjustmentGroup/999222',
-              reason: input.reason || 'correction',
-              changes
-            },
-            userErrors: []
-          }
-        }
-      };
-    }
-
-    if (query.includes('query getLocations')) {
-      return {
-        data: {
-          locations: {
-            edges: [
-              {
-                node: {
-                  id: 'gid://shopify/Location/68712345678',
-                  name: 'Primary Warehouse',
-                  isActive: true,
-                  shipsInventory: true
-                }
-              }
-            ]
-          }
-        }
-      };
-    }
-
-    return { data: {} };
-  }
+  return { request, getToken };
 }
 
-module.exports = new ShopifyClient();
+module.exports = {
+  createShopifyClient
+};
