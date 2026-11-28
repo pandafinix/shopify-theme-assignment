@@ -336,3 +336,20 @@ flowchart LR
 | Recording Run | Live Part 3 OBS Demo (`Classic Cotton Tee` edit) | **PASSED** — `products/update`, `999.00` -> `1001.00`, event `19:29:07 IST`, ingested `19:29:09 IST`, delay `2787 ms`, `diffStatus: available`, `attributionStatus: unknown`, `isOutOfOrder: false` |
 
 
+## Demo recording — Part 3 end-to-end proof
+
+- **Video File:** [`../video/shopify-audit-demo-satyam-jha.mp4`](../video/shopify-audit-demo-satyam-jha.mp4) (~4.2 MB, 1080p30, ~1:58, silent OBS capture)
+
+### Recorded Walkthrough Beats
+1. Dashboard loaded with tenant `X-Store-Key`, `TOTAL ACTIVITIES: 3`.
+2. Product price edited in Shopify Admin (`Classic Cotton Tee`: `999.00` -> `1001.00`), saved.
+3. `products/update` webhook delivered to `/api/webhooks/shopify`, HMAC-SHA256 verified, normalized, persisted per tenant.
+4. Dashboard reloaded (`TOTAL ACTIVITIES: 4`): new row with UTC + IST timestamps (`19:29:07` / `19:29:09`), `ingestionDelayMs: 2787`, `actorName: "Unknown / not supplied by event source"`, `sourceSurface: shopify_webhook`, `diffStatus: available`, `isOutOfOrder: false`.
+5. Detail modal: `previousValues` vs `updatedValues` for `variants` (`999.00` -> `1001.00`) plus `sourceEventId` for idempotent dedupe.
+6. Export CSV: RFC-4180 escaped audit trail from `/api/activities/export`.
+
+### Reproduce the Demo
+1. `npm start` here; expose port `4000` with `cloudflared tunnel --url http://localhost:4000`.
+2. `POST /api/stores/connect` with `X-Master-Admin-Key`, point the Shopify `products/update` webhook at `https://<tunnel-host>/api/webhooks/shopify`, load `/dashboard` with the issued `X-Store-Key`.
+3. **Verified limitation:** quick tunnels (`trycloudflare.com`) have no uptime guarantee; on restart the URL rotates and the webhook URL must be re-pointed.
+
